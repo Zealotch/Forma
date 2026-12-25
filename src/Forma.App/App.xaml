@@ -13,6 +13,14 @@
             <BooleanToVisibilityConverter x:Key="BoolToVis" />
             <conv:InverseBooleanToVisibilityConverter x:Key="InverseBoolToVis" />
             <conv:PathToFileNameConverter x:Key="PathToFileName" />
+            <conv:PresetCategoryCodeConverter x:Key="PresetCategoryCode" />
+            <conv:PresetCategoryBrushConverter x:Key="PresetCategoryBrush" />
+
+            <SolidColorBrush x:Key="StatusCompletedBrush" Color="#FF22C55E" />
+            <SolidColorBrush x:Key="StatusFailedBrush" Color="#FFEF4444" />
+            <SolidColorBrush x:Key="StatusCancelledBrush" Color="#FF8E9299" />
+            <SolidColorBrush x:Key="StatusWarningBrush" Color="#FFF59E0B" />
+            <SolidColorBrush x:Key="DropHighlightFillBrush" Color="#1438BDF8" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

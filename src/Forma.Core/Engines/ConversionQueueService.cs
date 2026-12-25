@@ -94,7 +94,7 @@ public sealed class ConversionQueueService : IDisposable
 
             if (!_engines.TryGetValue(preset.Engine, out var engine))
             {
-                var missingMsg = $"Engine konversi '{preset.Engine}' tidak terdaftar.";
+                var missingMsg = $"Conversion engine '{preset.Engine}' is not registered.";
                 jobProgress?.Report(new ConversionJobProgress(inputPath, null, ConversionJobStatus.Failed, 0.0, missingMsg));
                 return ConversionResult.Failed(inputPath, missingMsg, sw.Elapsed);
             }
@@ -122,7 +122,7 @@ public sealed class ConversionQueueService : IDisposable
         catch (OperationCanceledException)
         {
             sw.Stop();
-            const string cancelMsg = "Konversi dibatalkan.";
+            const string cancelMsg = "Conversion cancelled.";
             jobProgress?.Report(new ConversionJobProgress(inputPath, outputPath, ConversionJobStatus.Cancelled, 0.0, cancelMsg));
             return ConversionResult.Failed(inputPath, cancelMsg, sw.Elapsed, outputPath);
         }

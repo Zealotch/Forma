@@ -30,7 +30,7 @@ public sealed partial class FfmpegEngine : IConversionEngine
 
         if (!File.Exists(inputPath))
         {
-            return ConversionResult.Failed(inputPath, $"File input tidak ditemukan: {inputPath}", sw.Elapsed);
+            return ConversionResult.Failed(inputPath, $"Input file not found: {inputPath}", sw.Elapsed);
         }
 
         var ffmpegPath = _ffmpegFinder();
@@ -38,7 +38,7 @@ public sealed partial class FfmpegEngine : IConversionEngine
         {
             return ConversionResult.Failed(
                 inputPath,
-                "FFmpeg tidak ditemukan. Letakkan ffmpeg.exe di %LOCALAPPDATA%\\Forma\\bin\\, folder aplikasi Forma, atau pastikan tersedia di PATH sistem.",
+                "FFmpeg not found. Place ffmpeg.exe in %LOCALAPPDATA%\\Forma\\bin\\, the Forma app folder, or add it to system PATH.",
                 sw.Elapsed);
         }
 
@@ -57,7 +57,7 @@ public sealed partial class FfmpegEngine : IConversionEngine
         {
             if (!process.Start())
             {
-                return ConversionResult.Failed(inputPath, "Gagal memulai proses FFmpeg.", sw.Elapsed, outputPath);
+                return ConversionResult.Failed(inputPath, "Failed to start FFmpeg process.", sw.Elapsed, outputPath);
             }
 
             long totalDurationUs = 0;
@@ -94,7 +94,7 @@ public sealed partial class FfmpegEngine : IConversionEngine
 
             var detail = stderrTail.Count > 0
                 ? string.Join(Environment.NewLine, stderrTail)
-                : $"FFmpeg berhenti dengan kode keluar {process.ExitCode}.";
+                : $"FFmpeg exited with code {process.ExitCode}.";
 
             sw.Stop();
             return ConversionResult.Failed(inputPath, detail, sw.Elapsed, outputPath);

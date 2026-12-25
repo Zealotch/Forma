@@ -2,10 +2,11 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Data;
+using System.Windows.Media;
+using Forma.Core.Models;
 
 namespace Forma.App.Converters;
 
-/// <summary>Mengonversi path file penuh menjadi nama file singkat untuk tampilan UI.</summary>
 public sealed class PathToFileNameConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
@@ -17,7 +18,6 @@ public sealed class PathToFileNameConverter : IValueConverter
         Binding.DoNothing;
 }
 
-/// <summary>Membalik nilai boolean menjadi Visibility (true = Collapsed, false = Visible).</summary>
 public sealed class InverseBooleanToVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
@@ -25,4 +25,86 @@ public sealed class InverseBooleanToVisibilityConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         Binding.DoNothing;
+}
+
+public sealed class PresetCategoryCodeConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is ConversionPreset preset)
+        {
+            return ResolveCode(preset.SubMenu, preset.Engine);
+        }
+
+        if (value is string subMenu)
+        {
+            return ResolveCode(subMenu, null);
+        }
+
+        return "FILE";
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+
+    internal static string ResolveCode(string? subMenu, EngineType? engine)
+    {
+        if (!string.IsNullOrWhiteSpace(subMenu))
+        {
+            var trimmed = subMenu.Trim();
+            if (trimmed.Equals("Image", StringComparison.OrdinalIgnoreCase)) return "IMG";
+            if (trimmed.Equals("Audio", StringComparison.OrdinalIgnoreCase)) return "AUD";
+            if (trimmed.Equals("Video", StringComparison.OrdinalIgnoreCase)) return "VID";
+            return trimmed.Length <= 3 ? trimmed.ToUpperInvariant() : trimmed[..3].ToUpperInvariant();
+        }
+
+        return engine == EngineType.ImageMagick ? "IMG" : "MED";
+    }
+}
+
+public sealed class PresetCategoryBrushConverter : IValueConverter
+{
+    private static readonly SolidColorBrush ImgFg = Freeze(Color.FromRgb(0x0E, 0xA5, 0xE9));
+    private static readonly SolidColorBrush AudFg = Freeze(Color.FromRgb(0xA8, 0x55, 0xF7));
+    private static readonly SolidColorBrush VidFg = Freeze(Color.FromRgb(0xF5, 0x9E, 0x0B));
+    private static readonly SolidColorBrush DefaultFg = Freeze(Color.FromRgb(0x94, 0xA3, 0xB8));
+
+    private static readonly SolidColorBrush ImgBg = Freeze(Color.FromArgb(0x26, 0x0E, 0xA5, 0xE9));
+    private static readonly SolidColorBrush AudBg = Freeze(Color.FromArgb(0x26, 0xA8, 0x55, 0xF7));
+    private static readonly SolidColorBrush VidBg = Freeze(Color.FromArgb(0x26, 0xF5, 0x9E, 0x0B));
+    private static readonly SolidColorBrush DefaultBg = Freeze(Color.FromArgb(0x26, 0x94, 0xA3, 0xB8));
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var code = value switch
+        {
+            ConversionPreset preset => PresetCategoryCodeConverter.ResolveCode(preset.SubMenu, preset.Engine),
+            string subMenu => PresetCategoryCodeConverter.ResolveCode(subMenu, null),
+            _ => "FILE"
+        };
+
+        var isBackground = string.Equals(parameter as string, "Background", StringComparison.OrdinalIgnoreCase);
+
+        return (code, isBackground) switch
+        {
+            ("IMG", true) => ImgBg,
+            ("IMG", false) => ImgFg,
+            ("AUD", true) => AudBg,
+            ("AUD", false) => AudFg,
+            ("VID", true) => VidBg,
+            ("VID", false) => VidFg,
+            (_, true) => DefaultBg,
+            _ => DefaultFg
+        };
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
 }

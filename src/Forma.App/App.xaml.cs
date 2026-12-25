@@ -20,7 +20,7 @@ public partial class App : Application
 
         if (_ipc is null)
         {
-            var payload = new IpcPayload(request.PresetId, [.. request.FilePaths]);
+            var payload = new IpcPayload(request.PresetId, [.. request.FilePaths], request.OpenSettings);
             await SingleInstanceIpc.SendToPrimaryAsync(payload);
             Shutdown(0);
             return;
@@ -29,7 +29,17 @@ public partial class App : Application
         ApplicationThemeManager.ApplySystemTheme();
 
         _viewModel = new MainViewModel();
+        _viewModel.ApplyLaunchMode(request);
+
         var window = new MainWindow(_viewModel);
+        _viewModel.RequestClose += () => Dispatcher.Invoke(() =>
+        {
+            if (window.IsLoaded)
+            {
+                window.Close();
+            }
+        });
+
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         window.Show();
@@ -38,7 +48,7 @@ public partial class App : Application
             Dispatcher.InvokeAsync(async () =>
             {
                 window.BringToForeground();
-                await _viewModel.HandleIncomingRequestAsync(payload.PresetId, payload.FilePaths);
+                await _viewModel.HandleIncomingIpcAsync(payload);
             }).Task.Unwrap());
 
         await _viewModel.InitializeAsync();

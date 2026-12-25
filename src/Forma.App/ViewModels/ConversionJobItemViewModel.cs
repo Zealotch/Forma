@@ -4,7 +4,6 @@ using Forma.Core.Models;
 
 namespace Forma.App.ViewModels;
 
-/// <summary>ViewModel untuk satu pekerjaan konversi di antrean.</summary>
 public sealed partial class ConversionJobItemViewModel : ObservableObject
 {
     private CancellationTokenSource? _cts;
@@ -12,10 +11,16 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
     public string FileName { get; }
     public string InputPath { get; }
     public string PresetName { get; }
+    public long? InputSizeBytes { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanOpenOutput))]
     public partial string? OutputPath { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeSummaryText))]
+    [NotifyPropertyChangedFor(nameof(HasSizeSummary))]
+    public partial long? OutputSizeBytes { get; set; }
 
     [ObservableProperty]
     public partial double Progress { get; set; }
@@ -24,6 +29,8 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanCancel))]
     [NotifyPropertyChangedFor(nameof(CanOpenOutput))]
     [NotifyPropertyChangedFor(nameof(StatusText))]
+    [NotifyPropertyChangedFor(nameof(SizeSummaryText))]
+    [NotifyPropertyChangedFor(nameof(HasSizeSummary))]
     public partial ConversionJobStatus Status { get; set; }
 
     [ObservableProperty]
@@ -38,6 +45,13 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
     public bool CanOpenOutput => Status == ConversionJobStatus.Completed && !string.IsNullOrWhiteSpace(OutputPath);
 
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+
+    public string SizeSummaryText =>
+        Status == ConversionJobStatus.Completed && InputSizeBytes.HasValue && OutputSizeBytes.HasValue
+            ? FormatSizeDelta(InputSizeBytes.Value, OutputSizeBytes.Value)
+            : string.Empty;
+
+    public bool HasSizeSummary => !string.IsNullOrWhiteSpace(SizeSummaryText);
 
     public string StatusText => Status switch
     {
@@ -75,9 +89,18 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
         InputPath = inputPath;
         FileName = Path.GetFileName(inputPath);
         PresetName = presetName;
+        InputSizeBytes = TryGetFileSize(inputPath);
         Status = ConversionJobStatus.Pending;
         ElapsedText = string.Empty;
         _cts = new CancellationTokenSource();
+    }
+
+    public void RefreshOutputSize()
+    {
+        if (!string.IsNullOrWhiteSpace(OutputPath))
+        {
+            OutputSizeBytes = TryGetFileSize(OutputPath);
+        }
     }
 
     partial void OnProgressChanged(double value)
@@ -111,5 +134,48 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
     {
         var cts = Interlocked.Exchange(ref _cts, null);
         cts?.Dispose();
+    }
+
+    private static long? TryGetFileSize(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? info.Length : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string FormatSizeDelta(long inputBytes, long outputBytes)
+    {
+        var baseText = $"{FormatBytes(inputBytes)} \u2192 {FormatBytes(outputBytes)}";
+        if (inputBytes <= 0)
+        {
+            return baseText;
+        }
+
+        var deltaPercent = (int)Math.Round(((double)(outputBytes - inputBytes) / inputBytes) * 100.0);
+        var signText = deltaPercent > 0 ? $"+{deltaPercent}%" : $"{deltaPercent}%";
+        return $"{baseText} ({signText})";
+    }
+
+    private static string FormatBytes(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = Math.Max(0, bytes);
+        var unitIndex = 0;
+
+        while (value >= 1024.0 && unitIndex < units.Length - 1)
+        {
+            value /= 1024.0;
+            unitIndex++;
+        }
+
+        return unitIndex == 0
+            ? $"{value:0} {units[unitIndex]}"
+            : $"{value:0.#} {units[unitIndex]}";
     }
 }

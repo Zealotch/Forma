@@ -6,10 +6,11 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  mc:Ignorable="d"
                  Title="Forma"
-                 Width="780"
-                 Height="580"
+                 Icon="pack://application:,,,/Assets/Forma.ico"
+                 Width="740"
+                 Height="510"
                  MinWidth="600"
-                 MinHeight="460"
+                 MinHeight="430"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
                  WindowBackdropType="None"
@@ -17,176 +18,451 @@
                  PreviewDragOver="OnFileDragOver"
                  DragLeave="OnFileDragLeave"
                  Drop="OnFileDrop">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="SegmentedItemBaseStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="14,5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="RootBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RootBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ConvertTabSegmentedStyle" TargetType="Button" BasedOn="{StaticResource SegmentedItemBaseStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsConvertTabSelected}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="SettingsTabSegmentedStyle" TargetType="Button" BasedOn="{StaticResource SegmentedItemBaseStyle}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSettingsTabSelected}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PositionDefaultSegmentedStyle" TargetType="Button" BasedOn="{StaticResource SegmentedItemBaseStyle}">
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsContextMenuPositionDefault}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PositionBottomSegmentedStyle" TargetType="Button" BasedOn="{StaticResource SegmentedItemBaseStyle}">
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsContextMenuPositionBottom}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PositionTopSegmentedStyle" TargetType="Button" BasedOn="{StaticResource SegmentedItemBaseStyle}">
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsContextMenuPositionTop}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="JobProgressBarStyle" TargetType="ProgressBar" BasedOn="{StaticResource {x:Type ProgressBar}}">
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Completed">
+                    <Setter Property="Foreground" Value="{StaticResource StatusCompletedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Failed">
+                    <Setter Property="Foreground" Value="{StaticResource StatusFailedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Cancelled">
+                    <Setter Property="Foreground" Value="{StaticResource StatusCancelledBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="JobStatusTextStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Pending">
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <Setter Property="FontWeight" Value="Normal" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Completed">
+                    <Setter Property="Foreground" Value="{StaticResource StatusCompletedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Failed">
+                    <Setter Property="Foreground" Value="{StaticResource StatusFailedBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Cancelled">
+                    <Setter Property="Foreground" Value="{StaticResource StatusCancelledBrush}" />
+                    <Setter Property="FontWeight" Value="Normal" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FfmpegDotStyle" TargetType="Ellipse">
+            <Setter Property="Fill" Value="{StaticResource StatusCompletedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFfmpegMissing}" Value="True">
+                    <Setter Property="Fill" Value="{StaticResource StatusWarningBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ContextMenuBadgeTextStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsContextMenuInstalled}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource StatusCompletedBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="FfmpegBadgeTextStyle" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource StatusCompletedBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsFfmpegMissing}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource StatusWarningBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </ui:FluentWindow.Resources>
+
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <ui:TitleBar Grid.Row="0" Title="Forma" />
+        <ui:TitleBar Grid.Row="0" Title="Forma">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/Assets/Forma.ico" Width="18" Height="18" />
+            </ui:TitleBar.Icon>
+        </ui:TitleBar>
 
-        <Grid Grid.Row="1" Margin="16,4,16,16">
+        <Grid Grid.Row="1" Margin="16,4,16,14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- FFmpeg Missing InfoBar -->
-            <ui:InfoBar Grid.Row="0"
-                        Margin="0,0,0,12"
-                        Title="FFmpeg tidak ditemukan"
-                        Message="Konversi gambar aktif. Untuk audio/video, letakkan ffmpeg.exe di %LOCALAPPDATA%\Forma\bin\ffmpeg.exe atau tambahkan ke PATH."
-                        Severity="Informational"
-                        IsClosable="True"
-                        IsOpen="{Binding IsFfmpegMissing, Mode=TwoWay}"
-                        Visibility="{Binding IsFfmpegMissing, Converter={StaticResource BoolToVis}}" />
+            <!-- Full Mode Header: Segmented Navigation + FFmpeg Pill -->
+            <Grid Grid.Row="0"
+                  Margin="0,0,0,12"
+                  Visibility="{Binding IsFullMode, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <!-- Staging / Drag & Drop Card -->
-            <Border x:Name="DropZoneBorder"
-                    Grid.Row="1"
-                    Padding="14"
-                    Margin="0,0,0,12"
-                    CornerRadius="8"
-                    BorderThickness="1.5"
-                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <Border Grid.Column="0"
+                        Padding="3"
+                        CornerRadius="8"
+                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Convert"
+                                Style="{StaticResource ConvertTabSegmentedStyle}"
+                                Command="{Binding SwitchToConvertTabCommand}" />
+                        <Button Content="Settings"
+                                Margin="2,0,0,0"
+                                Style="{StaticResource SettingsTabSegmentedStyle}"
+                                Command="{Binding SwitchToSettingsTabCommand}" />
+                    </StackPanel>
+                </Border>
 
-                    <!-- Drop Prompt + Add/Clear Buttons -->
-                    <Grid Grid.Row="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                <ui:Button Grid.Column="2"
+                           Appearance="Secondary"
+                           Padding="11,5"
+                           CornerRadius="14"
+                           VerticalAlignment="Center"
+                           ToolTip="Open Engine &amp; Presets settings"
+                           Command="{Binding SwitchToSettingsTabCommand}">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="7"
+                                 Height="7"
+                                 Margin="0,0,7,0"
+                                 VerticalAlignment="Center"
+                                 Style="{StaticResource FfmpegDotStyle}" />
+                        <TextBlock Text="{Binding FfmpegPillText}"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </ui:Button>
+            </Grid>
 
-                        <ui:SymbolIcon Grid.Column="0"
-                                       Symbol="ArrowUpload24"
-                                       FontSize="22"
-                                       Margin="0,0,10,0"
-                                       VerticalAlignment="Center" />
+            <!-- Compact Mode Header -->
+            <Grid Grid.Row="0"
+                  Margin="0,0,0,10"
+                  Visibility="{Binding IsCompactMode, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <ui:TextBlock Text="{Binding StagedSummary}"
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="pack://application:,,,/Assets/Forma.ico"
+                           Width="18"
+                           Height="18"
+                           Margin="0,0,8,0"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           VerticalAlignment="Center" />
+                    <ui:TextBlock Text="{Binding CompactStatusTitle}"
+                                  FontTypography="BodyStrong"
+                                  VerticalAlignment="Center" />
+                    <Border Margin="8,0,0,0"
+                            Padding="7,2"
+                            CornerRadius="10"
+                            Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding IsAutoClosing, Converter={StaticResource BoolToVis}}">
+                        <ui:TextBlock Text="Closing..."
+                                      FontSize="11"
+                                      Appearance="Secondary"
+                                      VerticalAlignment="Center" />
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:Button Content="Cancel All"
+                               Padding="10,4"
+                               Margin="0,0,6,0"
+                               Command="{Binding CancelAllCommand}"
+                               Visibility="{Binding HasActiveJobs, Converter={StaticResource BoolToVis}}" />
+                    <ui:Button Content="Expand"
+                               Padding="10,4"
+                               Appearance="Secondary"
+                               Command="{Binding ExpandToFullModeCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Convert Tab: Elevated Drag & Drop Zone -->
+            <Grid Grid.Row="1"
+                  Margin="0,0,0,14"
+                  Visibility="{Binding ShowConvertTab, Converter={StaticResource BoolToVis}}">
+                <Border x:Name="DropZoneSurface"
+                        Padding="14"
+                        CornerRadius="10"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0"
+                                    Width="38"
+                                    Height="38"
+                                    CornerRadius="8"
+                                    Margin="0,0,12,0"
+                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    VerticalAlignment="Center">
+                                <ui:SymbolIcon Symbol="ArrowUpload24"
+                                               FontSize="18"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <ui:TextBlock Text="{Binding StagedSummary}"
+                                              FontTypography="BodyStrong"
+                                              TextTrimming="CharacterEllipsis" />
+                                <ui:TextBlock Text="Drag &amp; drop files anywhere in this window, then select a preset."
+                                              Appearance="Secondary"
+                                              FontSize="12"
+                                              Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:Button Content="Add Files"
+                                           Icon="{ui:SymbolIcon Add24}"
+                                           Command="{Binding AddFilesCommand}"
+                                           Margin="0,0,6,0" />
+                                <ui:Button Content="Clear"
+                                           Command="{Binding ClearStagedFilesCommand}"
+                                           Visibility="{Binding HasStagedFiles, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1"
+                                      MaxHeight="82"
+                                      Margin="0,10,0,0"
+                                      VerticalScrollBarVisibility="Auto"
+                                      Visibility="{Binding HasStagedFiles, Converter={StaticResource BoolToVis}}">
+                            <ItemsControl ItemsSource="{Binding StagedFiles}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,6,6"
+                                                Padding="8,3"
+                                                CornerRadius="6"
+                                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                BorderThickness="1"
+                                                ToolTip="{Binding}">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ui:TextBlock Text="{Binding Converter={StaticResource PathToFileName}}"
+                                                              MaxWidth="190"
+                                                              TextTrimming="CharacterEllipsis"
+                                                              VerticalAlignment="Center"
+                                                              FontSize="12" />
+                                                <ui:Button Margin="6,0,0,0"
+                                                           Padding="3"
+                                                           Appearance="Transparent"
+                                                           ToolTip="Remove"
+                                                           Command="{Binding DataContext.RemoveStagedFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                           CommandParameter="{Binding}">
+                                                    <ui:SymbolIcon Symbol="Dismiss16" FontSize="11" />
+                                                </ui:Button>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <Grid Grid.Row="2" Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <ui:TextBlock Grid.Column="0"
+                                          Text="Preset"
                                           FontTypography="BodyStrong"
-                                          TextTrimming="CharacterEllipsis" />
-                            <ui:TextBlock Text="Drag &amp; drop files anywhere in this window, then choose a compatible preset."
-                                          Appearance="Secondary"
-                                          FontSize="12" />
-                        </StackPanel>
+                                          VerticalAlignment="Center"
+                                          Margin="0,0,10,0" />
 
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <ui:Button Content="Add Files"
-                                       Icon="{ui:SymbolIcon Add24}"
-                                       Command="{Binding AddFilesCommand}"
-                                       Margin="0,0,6,0" />
-                            <ui:Button Content="Clear"
-                                       Command="{Binding ClearStagedFilesCommand}"
-                                       Visibility="{Binding HasStagedFiles, Converter={StaticResource BoolToVis}}" />
-                        </StackPanel>
-                    </Grid>
-
-                    <!-- Staged Files Chip List -->
-                    <ScrollViewer Grid.Row="1"
-                                  MaxHeight="92"
-                                  Margin="0,10,0,0"
-                                  VerticalScrollBarVisibility="Auto"
-                                  Visibility="{Binding HasStagedFiles, Converter={StaticResource BoolToVis}}">
-                        <ItemsControl ItemsSource="{Binding StagedFiles}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Margin="0,0,6,6"
-                                            Padding="8,4"
-                                            CornerRadius="6"
-                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
-                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                                            BorderThickness="1"
-                                            ToolTip="{Binding}">
+                            <ComboBox Grid.Column="1"
+                                      ItemsSource="{Binding AvailablePresets}"
+                                      SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                                      Margin="0,0,10,0"
+                                      VerticalAlignment="Center">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <ui:TextBlock Text="{Binding Converter={StaticResource PathToFileName}}"
-                                                          MaxWidth="200"
-                                                          TextTrimming="CharacterEllipsis"
-                                                          VerticalAlignment="Center"
-                                                          FontSize="12" />
-                                            <ui:Button Margin="6,0,0,0"
-                                                       Padding="3"
-                                                       Appearance="Transparent"
-                                                       ToolTip="Remove"
-                                                       Command="{Binding DataContext.RemoveStagedFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                       CommandParameter="{Binding}">
-                                                <ui:SymbolIcon Symbol="Dismiss16" FontSize="12" />
-                                            </ui:Button>
+                                            <Border Padding="6,1"
+                                                    CornerRadius="4"
+                                                    MinWidth="34"
+                                                    Margin="0,0,8,0"
+                                                    Background="{Binding Converter={StaticResource PresetCategoryBrush}, ConverterParameter=Background}"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Converter={StaticResource PresetCategoryCode}}"
+                                                           Foreground="{Binding Converter={StaticResource PresetCategoryBrush}}"
+                                                           FontSize="10"
+                                                           FontWeight="Bold"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" />
                                         </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
 
-                    <!-- Preset Selector + Convert Action -->
-                    <Grid Grid.Row="2" Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <ui:TextBlock Grid.Column="0"
-                                      Text="Preset"
-                                      FontTypography="BodyStrong"
-                                      VerticalAlignment="Center"
-                                      Margin="0,0,10,0" />
-
-                        <ComboBox Grid.Column="1"
-                                  ItemsSource="{Binding AvailablePresets}"
-                                  SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
-                                  Margin="0,0,10,0"
-                                  VerticalAlignment="Center">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Orientation="Horizontal">
-                                        <ui:TextBlock Text="{Binding SubMenu}"
-                                                      Appearance="Secondary"
-                                                      FontSize="12"
-                                                      Margin="0,0,8,0"
-                                                      VerticalAlignment="Center" />
-                                        <ui:TextBlock Text="{Binding Name}"
-                                                      FontWeight="SemiBold"
-                                                      VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-
-                        <ui:Button Grid.Column="2"
-                                   Content="Convert"
-                                   Appearance="Primary"
-                                   Icon="{ui:SymbolIcon Play24}"
-                                   Command="{Binding StartConversionCommand}"
-                                   Padding="18,6" />
+                            <ui:Button Grid.Column="2"
+                                       Content="Convert"
+                                       Appearance="Primary"
+                                       Icon="{ui:SymbolIcon Play24}"
+                                       Command="{Binding StartConversionCommand}"
+                                       Padding="18,6" />
+                        </Grid>
                     </Grid>
-                </Grid>
-            </Border>
+                </Border>
 
-            <!-- Conversion Queue Section -->
-            <Grid Grid.Row="2">
+                <Rectangle x:Name="DropZoneDashedRect"
+                           RadiusX="10"
+                           RadiusY="10"
+                           StrokeThickness="1.5"
+                           StrokeDashArray="4 3"
+                           Stroke="{DynamicResource ControlStrokeColorDefaultBrush}"
+                           IsHitTestVisible="False" />
+            </Grid>
+
+            <!-- Conversion Queue (Compact Mode + Full Convert Tab) -->
+            <Grid Grid.Row="2"
+                  Visibility="{Binding ShowSettingsTab, Converter={StaticResource InverseBoolToVis}}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid Grid.Row="0" Margin="0,0,0,8">
+                <Grid Grid.Row="0"
+                      Margin="0,0,0,8"
+                      Visibility="{Binding ShowConvertTab, Converter={StaticResource BoolToVis}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -194,20 +470,25 @@
 
                     <ui:TextBlock Grid.Column="0"
                                   Text="Conversion Queue"
-                                  FontTypography="Subtitle"
+                                  FontTypography="BodyStrong"
+                                  FontSize="14"
                                   VerticalAlignment="Center" />
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                         <ui:Button Content="Cancel All"
+                                   Padding="10,4"
                                    Command="{Binding CancelAllCommand}"
                                    Margin="0,0,6,0" />
                         <ui:Button Content="Clear Completed"
+                                   Padding="10,4"
                                    Command="{Binding ClearCompletedCommand}" />
                     </StackPanel>
                 </Grid>
 
-                <!-- Empty Queue State -->
+                <!-- Proportional Empty Queue State -->
                 <Border Grid.Row="1"
+                        VerticalAlignment="Top"
+                        Padding="20,22"
                         CornerRadius="8"
                         BorderThickness="1"
                         BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
@@ -225,7 +506,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Queue List -->
+                <!-- Active / Completed Queue Items -->
                 <ScrollViewer Grid.Row="1"
                               VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding HasJobs, Converter={StaticResource BoolToVis}}">
@@ -243,9 +524,9 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
 
-                                        <!-- Row 0: File Name, Preset Badge, Status & Actions -->
                                         <Grid Grid.Row="0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -254,33 +535,20 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
 
-                                            <StackPanel Grid.Column="0"
-                                                        Orientation="Horizontal"
-                                                        VerticalAlignment="Center"
-                                                        Margin="0,0,8,0">
-                                                <ui:TextBlock Text="{Binding FileName}"
-                                                              ToolTip="{Binding InputPath}"
-                                                              FontTypography="BodyStrong"
-                                                              TextTrimming="CharacterEllipsis"
-                                                              MaxWidth="320"
-                                                              VerticalAlignment="Center" />
-                                                <Border Margin="8,0,0,0"
-                                                        Padding="6,2"
-                                                        CornerRadius="4"
-                                                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                                                        VerticalAlignment="Center">
-                                                    <ui:TextBlock Text="{Binding PresetName}"
-                                                                  FontSize="11"
-                                                                  Appearance="Secondary" />
-                                                </Border>
-                                            </StackPanel>
-
-                                            <ui:TextBlock Grid.Column="1"
-                                                          Text="{Binding StatusText}"
-                                                          Appearance="Secondary"
-                                                          FontSize="12"
+                                            <ui:TextBlock Grid.Column="0"
+                                                          Text="{Binding FileName}"
+                                                          ToolTip="{Binding InputPath}"
+                                                          FontTypography="BodyStrong"
+                                                          TextTrimming="CharacterEllipsis"
                                                           VerticalAlignment="Center"
                                                           Margin="0,0,10,0" />
+
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding StatusText}"
+                                                       Style="{StaticResource JobStatusTextStyle}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,10,0" />
 
                                             <ui:Button Grid.Column="2"
                                                        Content="Cancel"
@@ -299,24 +567,49 @@
                                                        Visibility="{Binding CanOpenOutput, Converter={StaticResource BoolToVis}}" />
                                         </Grid>
 
-                                        <!-- Row 1: ProgressBar -->
-                                        <ProgressBar Grid.Row="1"
+                                        <StackPanel Grid.Row="1"
+                                                    Orientation="Horizontal"
+                                                    Margin="0,5,0,0">
+                                            <Border Padding="6,1.5"
+                                                    CornerRadius="4"
+                                                    Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                    VerticalAlignment="Center">
+                                                <ui:TextBlock Text="{Binding PresetName}"
+                                                              FontSize="11"
+                                                              Appearance="Secondary" />
+                                            </Border>
+
+                                            <Border Margin="6,0,0,0"
+                                                    Padding="6,1.5"
+                                                    CornerRadius="4"
+                                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                    BorderThickness="1"
+                                                    VerticalAlignment="Center"
+                                                    Visibility="{Binding HasSizeSummary, Converter={StaticResource BoolToVis}}">
+                                                <ui:TextBlock Text="{Binding SizeSummaryText}"
+                                                              FontSize="11"
+                                                              Appearance="Secondary" />
+                                            </Border>
+                                        </StackPanel>
+
+                                        <ProgressBar Grid.Row="2"
                                                      Minimum="0"
                                                      Maximum="100"
                                                      Value="{Binding Progress}"
                                                      Height="5"
-                                                     Margin="0,8,0,0" />
+                                                     Margin="0,8,0,0"
+                                                     Style="{StaticResource JobProgressBarStyle}" />
 
-                                        <!-- Row 2: Compact Error Message -->
-                                        <ui:TextBlock Grid.Row="2"
-                                                      Text="{Binding ErrorMessage}"
-                                                      Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                                                      FontSize="12"
-                                                      TextWrapping="Wrap"
-                                                      MaxHeight="48"
-                                                      TextTrimming="CharacterEllipsis"
-                                                      Margin="0,6,0,0"
-                                                      Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Grid.Row="3"
+                                                   Text="{Binding ErrorMessage}"
+                                                   Foreground="{StaticResource StatusFailedBrush}"
+                                                   FontSize="12"
+                                                   TextWrapping="Wrap"
+                                                   MaxHeight="48"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,6,0,0"
+                                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
@@ -324,6 +617,265 @@
                     </ItemsControl>
                 </ScrollViewer>
             </Grid>
+
+            <!-- Settings Tab -->
+            <ScrollViewer Grid.Row="2"
+                          VerticalScrollBarVisibility="Auto"
+                          Visibility="{Binding ShowSettingsTab, Converter={StaticResource BoolToVis}}">
+                <StackPanel>
+                    <!-- Card 1: Windows Context Menu -->
+                    <Border Margin="0,0,0,12"
+                            Padding="16"
+                            CornerRadius="8"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <ui:TextBlock Text="Windows Context Menu"
+                                                  FontTypography="BodyStrong" />
+                                    <ui:TextBlock Text="Register Forma under the right-click menu for supported file extensions (current user, no admin required)."
+                                                  Appearance="Secondary"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <Border Grid.Column="1"
+                                        Padding="10,4"
+                                        CornerRadius="12"
+                                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                        VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding ContextMenuStatusLabel}"
+                                               Style="{StaticResource ContextMenuBadgeTextStyle}"
+                                               FontSize="12" />
+                                </Border>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <ui:TextBlock Text="Registered path: "
+                                              Appearance="Secondary"
+                                              FontSize="12" />
+                                <ui:TextBlock Text="{Binding ContextMenuRegisteredPath}"
+                                              FontSize="12"
+                                              TextTrimming="CharacterEllipsis"
+                                              ToolTip="{Binding ContextMenuRegisteredPath}" />
+                            </StackPanel>
+
+                            <!-- Context Menu Position Selector -->
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <ui:TextBlock Text="Menu position"
+                                                  FontSize="13" />
+                                    <ui:TextBlock Text="Controls where Forma appears in the File Explorer context menu."
+                                                  Appearance="Secondary"
+                                                  FontSize="11"
+                                                  Margin="0,1,0,0" />
+                                </StackPanel>
+
+                                <Border Grid.Column="1"
+                                        Padding="3"
+                                        CornerRadius="8"
+                                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Default"
+                                                Style="{StaticResource PositionDefaultSegmentedStyle}"
+                                                Command="{Binding SetContextMenuPositionCommand}"
+                                                CommandParameter="Default" />
+                                        <Button Content="Bottom"
+                                                Margin="2,0,0,0"
+                                                Style="{StaticResource PositionBottomSegmentedStyle}"
+                                                Command="{Binding SetContextMenuPositionCommand}"
+                                                CommandParameter="Bottom" />
+                                        <Button Content="Top"
+                                                Margin="2,0,0,0"
+                                                Style="{StaticResource PositionTopSegmentedStyle}"
+                                                Command="{Binding SetContextMenuPositionCommand}"
+                                                CommandParameter="Top" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border Margin="0,10,0,0"
+                                    Padding="10,8"
+                                    CornerRadius="6"
+                                    BorderThickness="1"
+                                    BorderBrush="{StaticResource StatusWarningBrush}"
+                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                    Visibility="{Binding IsRunningFromBuildOutput, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Running from a build output directory (bin\Release or bin\Debug). Deploy Forma to a permanent folder (e.g. C:\Apps\Forma) before installing the context menu."
+                                           Foreground="{StaticResource StatusWarningBrush}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap" />
+                            </Border>
+
+                            <ui:TextBlock Text="{Binding ContextMenuFeedback}"
+                                          Appearance="Secondary"
+                                          FontSize="12"
+                                          Margin="0,8,0,0"
+                                          Visibility="{Binding HasContextMenuFeedback, Converter={StaticResource BoolToVis}}" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <ui:Button Content="Install Context Menu"
+                                           Appearance="Primary"
+                                           Command="{Binding InstallContextMenuCommand}"
+                                           Visibility="{Binding IsContextMenuInstalled, Converter={StaticResource InverseBoolToVis}}" />
+
+                                <ui:Button Content="Reinstall"
+                                           Appearance="Secondary"
+                                           Command="{Binding InstallContextMenuCommand}"
+                                           Margin="0,0,8,0"
+                                           Visibility="{Binding IsContextMenuInstalled, Converter={StaticResource BoolToVis}}" />
+                                <ui:Button Content="Remove"
+                                           Appearance="Danger"
+                                           Command="{Binding RemoveContextMenuCommand}"
+                                           Visibility="{Binding IsContextMenuInstalled, Converter={StaticResource BoolToVis}}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Card 2: Behavior -->
+                    <Border Margin="0,0,0,12"
+                            Padding="16"
+                            CornerRadius="8"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                <ui:TextBlock Text="Behavior"
+                                              FontTypography="BodyStrong" />
+                                <ui:TextBlock Text="Auto-close window after context menu conversion"
+                                              FontSize="13"
+                                              Margin="0,6,0,0" />
+                                <ui:TextBlock Text="Closes the compact queue window automatically once all queued jobs succeed without errors."
+                                              Appearance="Secondary"
+                                              FontSize="12"
+                                              TextWrapping="Wrap"
+                                              Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <ui:ToggleSwitch Grid.Column="1"
+                                             VerticalAlignment="Center"
+                                             IsChecked="{Binding AutoCloseAfterContextMenu, Mode=TwoWay}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- Card 3: Engine & Presets -->
+                    <Border Padding="16"
+                            CornerRadius="8"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                        <StackPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <ui:TextBlock Text="Engine &amp; Presets"
+                                                  FontTypography="BodyStrong" />
+                                    <ui:TextBlock Text="ImageMagick is built in. FFmpeg is used for audio and video presets."
+                                                  Appearance="Secondary"
+                                                  FontSize="12"
+                                                  Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <Border Grid.Column="1"
+                                        Padding="10,4"
+                                        CornerRadius="12"
+                                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                        VerticalAlignment="Top">
+                                    <TextBlock Text="{Binding FfmpegStatusLabel}"
+                                               Style="{StaticResource FfmpegBadgeTextStyle}"
+                                               FontSize="12" />
+                                </Border>
+                            </Grid>
+
+                            <ui:TextBlock Text="{Binding FfmpegDetailText}"
+                                          Appearance="Secondary"
+                                          FontSize="12"
+                                          TextWrapping="Wrap"
+                                          Margin="0,10,0,0" />
+
+                            <!-- FFmpeg Auto-Download Progress -->
+                            <StackPanel Margin="0,10,0,0"
+                                        Visibility="{Binding IsDownloadingFfmpeg, Converter={StaticResource BoolToVis}}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <ui:TextBlock Grid.Column="0"
+                                                  Text="{Binding FfmpegDownloadStatus}"
+                                                  FontSize="12"
+                                                  VerticalAlignment="Center"
+                                                  TextTrimming="CharacterEllipsis"
+                                                  Margin="0,0,10,0" />
+                                    <ui:Button Grid.Column="1"
+                                               Content="Cancel"
+                                               Padding="10,3"
+                                               Command="{Binding CancelFfmpegDownloadCommand}" />
+                                </Grid>
+
+                                <ProgressBar Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding FfmpegDownloadProgress}"
+                                             Height="5"
+                                             Margin="0,8,0,0" />
+                            </StackPanel>
+
+                            <ui:TextBlock Text="{Binding FfmpegDownloadStatus}"
+                                          Appearance="Secondary"
+                                          FontSize="12"
+                                          Margin="0,8,0,0"
+                                          Visibility="{Binding ShowFfmpegDownloadResult, Converter={StaticResource BoolToVis}}" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <ui:Button Content="Download FFmpeg"
+                                           Appearance="Primary"
+                                           Icon="{ui:SymbolIcon ArrowDownload24}"
+                                           Command="{Binding DownloadFfmpegCommand}"
+                                           Margin="0,0,8,0"
+                                           Visibility="{Binding ShowDownloadFfmpegButton, Converter={StaticResource BoolToVis}}" />
+                                <ui:Button Content="Open FFmpeg Folder"
+                                           Icon="{ui:SymbolIcon FolderOpen16}"
+                                           Command="{Binding OpenFfmpegFolderCommand}"
+                                           Margin="0,0,8,0" />
+                                <ui:Button Content="Open Presets File"
+                                           Icon="{ui:SymbolIcon Document24}"
+                                           Command="{Binding OpenPresetsFileCommand}"
+                                           Margin="0,0,8,0" />
+                                <ui:Button Content="Refresh"
+                                           Appearance="Secondary"
+                                           Command="{Binding RefreshStatusCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
         </Grid>
     </Grid>
 </ui:FluentWindow>

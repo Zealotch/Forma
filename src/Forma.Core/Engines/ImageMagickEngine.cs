@@ -21,12 +21,12 @@ public sealed class ImageMagickEngine : IConversionEngine
 
         if (!File.Exists(inputPath))
         {
-            return ConversionResult.Failed(inputPath, $"File input tidak ditemukan: {inputPath}", sw.Elapsed);
+            return ConversionResult.Failed(inputPath, $"Input file not found: {inputPath}", sw.Elapsed);
         }
 
         if (!TryResolveFormat(preset.OutputExtension, out var format))
         {
-            return ConversionResult.Failed(inputPath, $"Format output gambar tidak didukung: {preset.OutputExtension}", sw.Elapsed);
+            return ConversionResult.Failed(inputPath, $"Unsupported image output format: {preset.OutputExtension}", sw.Elapsed);
         }
 
         var outputDir = Path.GetDirectoryName(outputPath);

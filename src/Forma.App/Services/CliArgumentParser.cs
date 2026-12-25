@@ -1,23 +1,25 @@
 namespace Forma.App.Services;
 
-/// <summary>Hasil parsing argumen baris perintah untuk Forma.</summary>
-public sealed record CliRequest(string? PresetId, IReadOnlyList<string> FilePaths)
+public sealed record CliRequest(
+    string? PresetId,
+    IReadOnlyList<string> FilePaths,
+    bool OpenSettings = false)
 {
     public bool HasFiles => FilePaths.Count > 0;
     public bool IsAutoConvert => !string.IsNullOrWhiteSpace(PresetId) && HasFiles;
 }
 
-/// <summary>Mem-parsing argumen CLI (--preset dan daftar file).</summary>
 public static class CliArgumentParser
 {
     public static CliRequest Parse(string[] args)
     {
         if (args is null || args.Length == 0)
         {
-            return new CliRequest(null, []);
+            return new CliRequest(null, [], false);
         }
 
         string? presetId = null;
+        var openSettings = false;
         var files = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -26,6 +28,12 @@ public static class CliArgumentParser
             var arg = args[i];
             if (string.IsNullOrWhiteSpace(arg))
             {
+                continue;
+            }
+
+            if (arg.Equals("--settings", StringComparison.OrdinalIgnoreCase))
+            {
+                openSettings = true;
                 continue;
             }
 
@@ -58,6 +66,6 @@ public static class CliArgumentParser
             }
         }
 
-        return new CliRequest(presetId, files);
+        return new CliRequest(presetId, files, openSettings);
     }
 }

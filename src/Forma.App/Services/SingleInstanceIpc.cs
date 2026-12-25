@@ -5,8 +5,7 @@ using System.Text.Json;
 
 namespace Forma.App.Services;
 
-/// <summary>Payload JSON yang dikirim dari instance sekunder ke instance utama.</summary>
-public sealed record IpcPayload(string? PresetId, string[] FilePaths);
+public sealed record IpcPayload(string? PresetId, string[] FilePaths, bool OpenSettings = false);
 
 /// <summary>Koordinator single-instance menggunakan Mutex dan Named Pipe.</summary>
 public sealed class SingleInstanceIpc : IDisposable

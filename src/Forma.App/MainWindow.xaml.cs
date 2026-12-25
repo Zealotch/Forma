@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using Forma.App.ViewModels;
@@ -22,9 +23,11 @@ public partial class MainWindow : FluentWindow
         WindowBackdropType = Environment.OSVersion.Version.Build >= 22000
             ? WindowBackdropType.Mica
             : WindowBackdropType.None;
+
+        ApplyWindowMode(_viewModel.IsCompactMode);
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
-    /// <summary>Memulihkan dan membawa jendela utama ke depan saat dipanggil ulang via IPC.</summary>
     public void BringToForeground()
     {
         if (WindowState == WindowState.Minimized)
@@ -37,6 +40,46 @@ public partial class MainWindow : FluentWindow
         Topmost = true;
         Topmost = false;
         Focus();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _viewModel.CancelAutoClose();
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        base.OnClosed(e);
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsCompactMode))
+        {
+            ApplyWindowMode(_viewModel.IsCompactMode);
+        }
+    }
+
+    private void ApplyWindowMode(bool isCompact)
+    {
+        if (isCompact)
+        {
+            MinWidth = 380;
+            MinHeight = 185;
+            Width = 460;
+            Height = 270;
+        }
+        else
+        {
+            MinWidth = 600;
+            MinHeight = 430;
+            if (Width < 740)
+            {
+                Width = 740;
+            }
+
+            if (Height < 510)
+            {
+                Height = 510;
+            }
+        }
     }
 
     private void OnFileDragOver(object sender, DragEventArgs e)
@@ -90,10 +133,18 @@ public partial class MainWindow : FluentWindow
 
     private void SetDropHighlight(bool active)
     {
-        var key = active ? "SystemAccentColorPrimaryBrush" : "ControlStrokeColorDefaultBrush";
-        if (TryFindResource(key) is Brush brush)
+        var strokeKey = active ? "SystemAccentColorPrimaryBrush" : "ControlStrokeColorDefaultBrush";
+        if (TryFindResource(strokeKey) is Brush strokeBrush)
         {
-            DropZoneBorder.BorderBrush = brush;
+            DropZoneDashedRect.Stroke = strokeBrush;
+        }
+
+        DropZoneDashedRect.StrokeThickness = active ? 2.0 : 1.5;
+
+        var fillKey = active ? "DropHighlightFillBrush" : "CardBackgroundFillColorDefaultBrush";
+        if (TryFindResource(fillKey) is Brush fillBrush)
+        {
+            DropZoneSurface.Background = fillBrush;
         }
     }
 }
