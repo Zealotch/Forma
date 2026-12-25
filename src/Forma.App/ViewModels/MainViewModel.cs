@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -13,6 +14,8 @@ using Microsoft.Win32;
 
 namespace Forma.App.ViewModels;
 
+public sealed record VideoAccelerationOption(string Value, string DisplayName);
+
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
     private readonly PresetStore _presetStore;
@@ -20,6 +23,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly AppSettingsStore _settingsStore;
     private readonly FfmpegDownloader _ffmpegDownloader;
     private readonly Dispatcher _dispatcher;
+    private readonly List<string> _pendingClipboardOutputs = [];
     private List<ConversionPreset> _allPresets = [];
     private AppSettings _settings;
     private CancellationTokenSource? _autoCloseCts;
@@ -80,6 +84,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool AutoCloseAfterContextMenu { get; set; }
+
+    [ObservableProperty]
+    public partial int MaxSimultaneousConversions { get; set; }
+
+    [ObservableProperty]
+    public partial string VideoHardwareAcceleration { get; set; }
+
+    [ObservableProperty]
+    public partial bool CopyResultToClipboard { get; set; }
+
+    [ObservableProperty]
+    public partial bool MoveOriginalToRecycleBin { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsContextMenuPositionDefault))]
@@ -147,6 +163,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     public bool IsContextMenuPositionDefault => string.Equals(ContextMenuPosition, "Default", StringComparison.OrdinalIgnoreCase);
     public bool IsContextMenuPositionBottom => string.Equals(ContextMenuPosition, "Bottom", StringComparison.OrdinalIgnoreCase);
     public bool IsContextMenuPositionTop => string.Equals(ContextMenuPosition, "Top", StringComparison.OrdinalIgnoreCase);
+    public int MaxProcessorCount { get; } = AppSettingsStore.MaxProcessorCount;
+    public IReadOnlyList<VideoAccelerationOption> VideoAccelerationOptions { get; } =
+    [
+        new("Cpu", "CPU (Default)"),
+        new("Nvenc", "NVIDIA NVENC"),
+        new("Qsv", "Intel QSV")
+    ];
     public string CurrentExePath { get; }
 
     private bool CanStartConversion => HasStagedFiles && SelectedPreset is not null;
@@ -160,19 +183,27 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         Dispatcher? dispatcher = null)
     {
         _presetStore = presetStore ?? new PresetStore();
-        _queueService = queueService ?? new ConversionQueueService();
         _settingsStore = settingsStore ?? new AppSettingsStore();
         _ffmpegDownloader = ffmpegDownloader ?? new FfmpegDownloader();
         _dispatcher = dispatcher ?? Application.Current.Dispatcher;
+
+        _settings = _settingsStore.Load();
+
+        _queueService = queueService ?? new ConversionQueueService(
+            maxConcurrency: _settings.MaxSimultaneousConversions,
+            videoAcceleration: AppSettingsStore.ParseVideoAccelerationMode(_settings.VideoHardwareAcceleration));
 
         CurrentExePath = Environment.ProcessPath
             ?? Path.Combine(AppContext.BaseDirectory, "Forma.exe");
 
         IsRunningFromBuildOutput = DetectBuildOutputPath(CurrentExePath);
 
-        _settings = _settingsStore.Load();
         AutoCloseAfterContextMenu = _settings.AutoCloseAfterContextMenu;
         ContextMenuPosition = _settings.ContextMenuPosition;
+        MaxSimultaneousConversions = _settings.MaxSimultaneousConversions;
+        VideoHardwareAcceleration = _settings.VideoHardwareAcceleration;
+        CopyResultToClipboard = _settings.CopyResultToClipboard;
+        MoveOriginalToRecycleBin = _settings.MoveOriginalToRecycleBin;
         _settingsLoaded = true;
 
         StagedSummary = "Drop files here or click Add Files";
@@ -346,18 +377,75 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _settings = _settings with { AutoCloseAfterContextMenu = value };
+        SaveSettingsSafely();
 
+        if (!value)
+        {
+            CancelAutoClose();
+        }
+    }
+
+    partial void OnMaxSimultaneousConversionsChanged(int value)
+    {
+        if (!_settingsLoaded)
+        {
+            return;
+        }
+
+        var clamped = Math.Clamp(value, 1, MaxProcessorCount);
+        _queueService.SetMaxConcurrency(clamped);
+        _settings = _settings with { MaxSimultaneousConversions = clamped };
+        SaveSettingsSafely();
+    }
+
+    partial void OnVideoHardwareAccelerationChanged(string value)
+    {
+        if (!_settingsLoaded)
+        {
+            return;
+        }
+
+        var normalized = AppSettingsStore.NormalizeVideoHardwareAcceleration(value);
+        _queueService.SetVideoAcceleration(AppSettingsStore.ParseVideoAccelerationMode(normalized));
+        _settings = _settings with { VideoHardwareAcceleration = normalized };
+        SaveSettingsSafely();
+    }
+
+    partial void OnCopyResultToClipboardChanged(bool value)
+    {
+        if (!_settingsLoaded)
+        {
+            return;
+        }
+
+        _settings = _settings with { CopyResultToClipboard = value };
+        SaveSettingsSafely();
+
+        if (!value)
+        {
+            _pendingClipboardOutputs.Clear();
+        }
+    }
+
+    partial void OnMoveOriginalToRecycleBinChanged(bool value)
+    {
+        if (!_settingsLoaded)
+        {
+            return;
+        }
+
+        _settings = _settings with { MoveOriginalToRecycleBin = value };
+        SaveSettingsSafely();
+    }
+
+    private void SaveSettingsSafely()
+    {
         try
         {
             _settingsStore.Save(_settings);
         }
         catch
         {
-        }
-
-        if (!value)
-        {
-            CancelAutoClose();
         }
     }
 
@@ -759,6 +847,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 jobProgress: progress,
                 ct: token);
 
+            if (result.Success &&
+                MoveOriginalToRecycleBin &&
+                !string.IsNullOrWhiteSpace(result.OutputPath))
+            {
+                await TrySendOriginalToRecycleBinAsync(job.InputPath, result.OutputPath);
+            }
+
             await _dispatcher.InvokeAsync(() =>
             {
                 job.OutputPath = result.OutputPath ?? job.OutputPath;
@@ -770,6 +865,13 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                     job.Status = ConversionJobStatus.Completed;
                     job.Progress = 100.0;
                     job.ErrorMessage = null;
+
+                    if (CopyResultToClipboard &&
+                        !string.IsNullOrWhiteSpace(result.OutputPath) &&
+                        !_pendingClipboardOutputs.Contains(result.OutputPath, StringComparer.OrdinalIgnoreCase))
+                    {
+                        _pendingClipboardOutputs.Add(result.OutputPath);
+                    }
                 }
                 else if (token.IsCancellationRequested)
                 {
@@ -783,12 +885,83 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 }
 
                 UpdateJobFlags();
+                FlushClipboardIfQueueFinished();
                 ScheduleAutoCloseIfEligible();
             });
         }
         finally
         {
             job.DisposeCts();
+        }
+    }
+
+    private static Task TrySendOriginalToRecycleBinAsync(string inputPath, string outputPath) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                if (!File.Exists(outputPath) || !File.Exists(inputPath))
+                {
+                    return;
+                }
+
+                var fullInput = Path.GetFullPath(inputPath);
+                var fullOutput = Path.GetFullPath(outputPath);
+                if (string.Equals(fullInput, fullOutput, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
+                    inputPath,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+            catch
+            {
+            }
+        });
+
+    private void FlushClipboardIfQueueFinished()
+    {
+        if (HasActiveJobs)
+        {
+            return;
+        }
+
+        if (!CopyResultToClipboard)
+        {
+            _pendingClipboardOutputs.Clear();
+            return;
+        }
+
+        if (_pendingClipboardOutputs.Count == 0)
+        {
+            return;
+        }
+
+        var dropList = new StringCollection();
+        foreach (var path in _pendingClipboardOutputs)
+        {
+            if (File.Exists(path))
+            {
+                dropList.Add(path);
+            }
+        }
+
+        _pendingClipboardOutputs.Clear();
+
+        if (dropList.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetFileDropList(dropList);
+        }
+        catch
+        {
         }
     }
 

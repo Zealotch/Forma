@@ -11,12 +11,22 @@ namespace Forma.Core.Engines;
 public sealed partial class FfmpegEngine : IConversionEngine
 {
     private readonly Func<string?> _ffmpegFinder;
+    private int _videoAcceleration;
 
     public EngineType EngineType => EngineType.Ffmpeg;
 
-    public FfmpegEngine(Func<string?>? ffmpegFinder = null)
+    public VideoAccelerationMode VideoAcceleration
+    {
+        get => (VideoAccelerationMode)Volatile.Read(ref _videoAcceleration);
+        set => Volatile.Write(ref _videoAcceleration, (int)value);
+    }
+
+    public FfmpegEngine(
+        Func<string?>? ffmpegFinder = null,
+        VideoAccelerationMode videoAcceleration = VideoAccelerationMode.Cpu)
     {
         _ffmpegFinder = ffmpegFinder ?? FfmpegLocator.Find;
+        _videoAcceleration = (int)videoAcceleration;
     }
 
     public async Task<ConversionResult> ConvertAsync(
@@ -49,15 +59,82 @@ public sealed partial class FfmpegEngine : IConversionEngine
         }
 
         var tempPath = OutputPathResolver.GetTempPath(outputPath, preserveExtension: true);
-        var startInfo = BuildStartInfo(ffmpegPath, inputPath, preset, tempPath);
+        var baseArgs = string.IsNullOrWhiteSpace(preset.ExtraArgs)
+            ? []
+            : SplitArguments(preset.ExtraArgs).ToList();
 
+        try
+        {
+            AttemptResult attempt;
+
+            if (TryBuildHardwareArgs(baseArgs, VideoAcceleration, out var hardwareArgs))
+            {
+                attempt = await ExecuteAttemptAsync(ffmpegPath, inputPath, hardwareArgs, tempPath, progress, ct)
+                    .ConfigureAwait(false);
+
+                if (!attempt.Success && !ct.IsCancellationRequested)
+                {
+                    TryDeleteFile(tempPath);
+                    progress?.Report(0.0);
+
+                    attempt = await ExecuteAttemptAsync(ffmpegPath, inputPath, baseArgs, tempPath, progress, ct)
+                        .ConfigureAwait(false);
+                }
+            }
+            else
+            {
+                attempt = await ExecuteAttemptAsync(ffmpegPath, inputPath, baseArgs, tempPath, progress, ct)
+                    .ConfigureAwait(false);
+            }
+
+            ct.ThrowIfCancellationRequested();
+
+            if (attempt.Success && File.Exists(tempPath))
+            {
+                File.Move(tempPath, outputPath, overwrite: true);
+                progress?.Report(100.0);
+                sw.Stop();
+                return ConversionResult.Succeeded(inputPath, outputPath, sw.Elapsed);
+            }
+
+            sw.Stop();
+            return ConversionResult.Failed(
+                inputPath,
+                attempt.ErrorDetail ?? "FFmpeg conversion failed.",
+                sw.Elapsed,
+                outputPath);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            return ConversionResult.Failed(inputPath, ex.Message, sw.Elapsed, outputPath);
+        }
+        finally
+        {
+            TryDeleteFile(tempPath);
+        }
+    }
+
+    private static async Task<AttemptResult> ExecuteAttemptAsync(
+        string ffmpegPath,
+        string inputPath,
+        IReadOnlyList<string> extraArgs,
+        string tempPath,
+        IProgress<double>? progress,
+        CancellationToken ct)
+    {
+        var startInfo = BuildStartInfo(ffmpegPath, inputPath, extraArgs, tempPath);
         using var process = new Process { StartInfo = startInfo };
 
         try
         {
             if (!process.Start())
             {
-                return ConversionResult.Failed(inputPath, "Failed to start FFmpeg process.", sw.Elapsed, outputPath);
+                return new AttemptResult(false, "Failed to start FFmpeg process.");
             }
 
             long totalDurationUs = 0;
@@ -86,18 +163,14 @@ public sealed partial class FfmpegEngine : IConversionEngine
 
             if (process.ExitCode == 0 && File.Exists(tempPath))
             {
-                File.Move(tempPath, outputPath, overwrite: true);
-                progress?.Report(100.0);
-                sw.Stop();
-                return ConversionResult.Succeeded(inputPath, outputPath, sw.Elapsed);
+                return new AttemptResult(true, null);
             }
 
             var detail = stderrTail.Count > 0
                 ? string.Join(Environment.NewLine, stderrTail)
                 : $"FFmpeg exited with code {process.ExitCode}.";
 
-            sw.Stop();
-            return ConversionResult.Failed(inputPath, detail, sw.Elapsed, outputPath);
+            return new AttemptResult(false, detail);
         }
         catch (OperationCanceledException)
         {
@@ -107,22 +180,82 @@ public sealed partial class FfmpegEngine : IConversionEngine
         catch (Exception ex)
         {
             TryKill(process);
-            sw.Stop();
-            return ConversionResult.Failed(inputPath, ex.Message, sw.Elapsed, outputPath);
+            return new AttemptResult(false, ex.Message);
         }
-        finally
+    }
+
+    private static bool TryBuildHardwareArgs(
+        IReadOnlyList<string> baseArgs,
+        VideoAccelerationMode mode,
+        out List<string> hardwareArgs)
+    {
+        hardwareArgs = [];
+
+        if (mode == VideoAccelerationMode.Cpu || baseArgs.Count < 2)
         {
-            if (File.Exists(tempPath))
+            return false;
+        }
+
+        var (hardwareEncoder, qualityFlag) = mode switch
+        {
+            VideoAccelerationMode.Nvenc => ("h264_nvenc", "-cq"),
+            VideoAccelerationMode.Qsv => ("h264_qsv", "-global_quality"),
+            _ => (null, null)
+        };
+
+        if (hardwareEncoder is null || qualityFlag is null || !UsesLibx264(baseArgs))
+        {
+            return false;
+        }
+
+        hardwareArgs = new List<string>(baseArgs.Count);
+
+        for (var i = 0; i < baseArgs.Count; i++)
+        {
+            var arg = baseArgs[i];
+            if (arg.Equals("-c:v", StringComparison.OrdinalIgnoreCase) &&
+                i + 1 < baseArgs.Count &&
+                baseArgs[i + 1].Equals("libx264", StringComparison.OrdinalIgnoreCase))
             {
-                try { File.Delete(tempPath); } catch { }
+                hardwareArgs.Add(arg);
+                hardwareArgs.Add(hardwareEncoder);
+                i++;
+                continue;
+            }
+
+            if (arg.Equals("-crf", StringComparison.OrdinalIgnoreCase) &&
+                i + 1 < baseArgs.Count)
+            {
+                hardwareArgs.Add(qualityFlag);
+                hardwareArgs.Add(baseArgs[i + 1]);
+                i++;
+                continue;
+            }
+
+            hardwareArgs.Add(arg);
+        }
+
+        return true;
+    }
+
+    private static bool UsesLibx264(IReadOnlyList<string> args)
+    {
+        for (var i = 0; i < args.Count - 1; i++)
+        {
+            if (args[i].Equals("-c:v", StringComparison.OrdinalIgnoreCase) &&
+                args[i + 1].Equals("libx264", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
             }
         }
+
+        return false;
     }
 
     private static ProcessStartInfo BuildStartInfo(
         string ffmpegPath,
         string inputPath,
-        ConversionPreset preset,
+        IReadOnlyList<string> extraArgs,
         string tempPath)
     {
         var psi = new ProcessStartInfo
@@ -144,12 +277,9 @@ public sealed partial class FfmpegEngine : IConversionEngine
         psi.ArgumentList.Add("pipe:1");
         psi.ArgumentList.Add("-nostats");
 
-        if (!string.IsNullOrWhiteSpace(preset.ExtraArgs))
+        foreach (var arg in extraArgs)
         {
-            foreach (var arg in SplitArguments(preset.ExtraArgs))
-            {
-                psi.ArgumentList.Add(arg);
-            }
+            psi.ArgumentList.Add(arg);
         }
 
         psi.ArgumentList.Add(tempPath);
@@ -291,6 +421,16 @@ public sealed partial class FfmpegEngine : IConversionEngine
         {
         }
     }
+
+    private static void TryDeleteFile(string path)
+    {
+        if (File.Exists(path))
+        {
+            try { File.Delete(path); } catch { }
+        }
+    }
+
+    private readonly record struct AttemptResult(bool Success, string? ErrorDetail);
 
     [GeneratedRegex(@"Duration:\s*(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)", RegexOptions.Compiled)]
     private static partial Regex DurationRegex();

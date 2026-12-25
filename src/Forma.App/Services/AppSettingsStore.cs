@@ -1,13 +1,20 @@
 using System.IO;
 using System.Text.Json;
+using Forma.Core.Models;
 using Forma.Core.Presets;
 
 namespace Forma.App.Services;
 
-public sealed record AppSettings(
-    bool AutoCloseAfterContextMenu = true,
-    int AutoCloseDelayMs = 1500,
-    string ContextMenuPosition = "Default");
+public sealed record AppSettings
+{
+    public bool AutoCloseAfterContextMenu { get; init; } = true;
+    public int AutoCloseDelayMs { get; init; } = 1500;
+    public string ContextMenuPosition { get; init; } = "Default";
+    public int MaxSimultaneousConversions { get; init; } = AppSettingsStore.DefaultMaxSimultaneousConversions;
+    public string VideoHardwareAcceleration { get; init; } = "Cpu";
+    public bool CopyResultToClipboard { get; init; }
+    public bool MoveOriginalToRecycleBin { get; init; }
+}
 
 public sealed class AppSettingsStore
 {
@@ -16,6 +23,9 @@ public sealed class AppSettingsStore
         WriteIndented = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
+
+    public static int MaxProcessorCount => Math.Max(1, Environment.ProcessorCount);
+    public static int DefaultMaxSimultaneousConversions => Math.Max(1, Environment.ProcessorCount / 2);
 
     public string FilePath { get; }
 
@@ -48,11 +58,35 @@ public sealed class AppSettingsStore
         return "Default";
     }
 
+    public static string NormalizeVideoHardwareAcceleration(string? mode)
+    {
+        var trimmed = mode?.Trim();
+        if (string.Equals(trimmed, "Nvenc", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Nvenc";
+        }
+
+        if (string.Equals(trimmed, "Qsv", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Qsv";
+        }
+
+        return "Cpu";
+    }
+
+    public static VideoAccelerationMode ParseVideoAccelerationMode(string? mode) =>
+        NormalizeVideoHardwareAcceleration(mode) switch
+        {
+            "Nvenc" => VideoAccelerationMode.Nvenc,
+            "Qsv" => VideoAccelerationMode.Qsv,
+            _ => VideoAccelerationMode.Cpu
+        };
+
     public AppSettings Load()
     {
         if (!File.Exists(FilePath))
         {
-            return new AppSettings();
+            return Sanitize(new AppSettings());
         }
 
         try
@@ -61,14 +95,14 @@ public sealed class AppSettingsStore
             var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
             if (loaded is null)
             {
-                return new AppSettings();
+                return Sanitize(new AppSettings());
             }
 
             return Sanitize(loaded);
         }
         catch
         {
-            return new AppSettings();
+            return Sanitize(new AppSettings());
         }
     }
 
@@ -100,10 +134,18 @@ public sealed class AppSettingsStore
         }
     }
 
-    private static AppSettings Sanitize(AppSettings settings) =>
-        settings with
+    private static AppSettings Sanitize(AppSettings settings)
+    {
+        var concurrency = settings.MaxSimultaneousConversions <= 0
+            ? DefaultMaxSimultaneousConversions
+            : Math.Clamp(settings.MaxSimultaneousConversions, 1, MaxProcessorCount);
+
+        return settings with
         {
             AutoCloseDelayMs = Math.Clamp(settings.AutoCloseDelayMs, 0, 30000),
-            ContextMenuPosition = NormalizeContextMenuPosition(settings.ContextMenuPosition)
+            ContextMenuPosition = NormalizeContextMenuPosition(settings.ContextMenuPosition),
+            MaxSimultaneousConversions = concurrency,
+            VideoHardwareAcceleration = NormalizeVideoHardwareAcceleration(settings.VideoHardwareAcceleration)
         };
+    }
 }

@@ -748,39 +748,159 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Card 2: Behavior -->
+                    <!-- Card 2: Performance -->
                     <Border Margin="0,0,0,12"
                             Padding="16"
                             CornerRadius="8"
                             BorderThickness="1"
                             BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                             Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <ui:TextBlock Text="Performance"
+                                          FontTypography="BodyStrong" />
 
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
-                                <ui:TextBlock Text="Behavior"
-                                              FontTypography="BodyStrong" />
-                                <ui:TextBlock Text="Auto-close window after context menu conversion"
-                                              FontSize="13"
-                                              Margin="0,6,0,0" />
-                                <ui:TextBlock Text="Closes the compact queue window automatically once all queued jobs succeed without errors."
-                                              Appearance="Secondary"
-                                              FontSize="12"
-                                              TextWrapping="Wrap"
-                                              Margin="0,2,0,0" />
-                            </StackPanel>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
 
-                            <ui:ToggleSwitch Grid.Column="1"
-                                             VerticalAlignment="Center"
-                                             IsChecked="{Binding AutoCloseAfterContextMenu, Mode=TwoWay}" />
-                        </Grid>
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <ui:TextBlock Text="Max simultaneous conversions"
+                                                  FontSize="13" />
+                                    <ui:TextBlock Text="Number of files converted in parallel."
+                                                  Appearance="Secondary"
+                                                  FontSize="12"
+                                                  Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Slider Width="140"
+                                            Minimum="1"
+                                            Maximum="{Binding MaxProcessorCount}"
+                                            TickFrequency="1"
+                                            IsSnapToTickEnabled="True"
+                                            VerticalAlignment="Center"
+                                            Value="{Binding MaxSimultaneousConversions, Mode=TwoWay}" />
+                                    <Border Margin="10,0,0,0"
+                                            MinWidth="30"
+                                            Padding="7,3"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                            VerticalAlignment="Center">
+                                        <ui:TextBlock Text="{Binding MaxSimultaneousConversions}"
+                                                      FontSize="12"
+                                                      FontTypography="BodyStrong"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
+                                    </Border>
+                                </StackPanel>
+                            </Grid>
+
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <ui:TextBlock Text="Video hardware acceleration"
+                                                  FontSize="13" />
+                                    <ui:TextBlock Text="Applies to H.264 video encoding with automatic CPU fallback."
+                                                  Appearance="Secondary"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <ComboBox Grid.Column="1"
+                                          MinWidth="165"
+                                          VerticalAlignment="Center"
+                                          ItemsSource="{Binding VideoAccelerationOptions}"
+                                          DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Value"
+                                          SelectedValue="{Binding VideoHardwareAcceleration, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
                     </Border>
 
-                    <!-- Card 3: Engine & Presets -->
+                    <!-- Card 3: Behavior -->
+                    <Border Margin="0,0,0,12"
+                            Padding="16"
+                            CornerRadius="8"
+                            BorderThickness="1"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                        <StackPanel>
+                            <ui:TextBlock Text="Behavior"
+                                          FontTypography="BodyStrong" />
+
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <ui:TextBlock Text="Auto-close window after context menu conversion"
+                                                  FontSize="13" />
+                                    <ui:TextBlock Text="Closes the compact queue window automatically once all queued jobs succeed without errors."
+                                                  Appearance="Secondary"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <ui:ToggleSwitch Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 IsChecked="{Binding AutoCloseAfterContextMenu, Mode=TwoWay}" />
+                            </Grid>
+
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <ui:TextBlock Text="Copy converted files to clipboard"
+                                                  FontSize="13" />
+                                    <ui:TextBlock Text="Copies finished output files to the clipboard once the queue completes."
+                                                  Appearance="Secondary"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <ui:ToggleSwitch Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 IsChecked="{Binding CopyResultToClipboard, Mode=TwoWay}" />
+                            </Grid>
+
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <ui:TextBlock Text="Move original files to Recycle Bin"
+                                                  FontSize="13" />
+                                    <ui:TextBlock Text="Only moves original files after a successful conversion."
+                                                  Appearance="Secondary"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Margin="0,2,0,0" />
+                                </StackPanel>
+
+                                <ui:ToggleSwitch Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 IsChecked="{Binding MoveOriginalToRecycleBin, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Card 4: Engine & Presets -->
                     <Border Padding="16"
                             CornerRadius="8"
                             BorderThickness="1"

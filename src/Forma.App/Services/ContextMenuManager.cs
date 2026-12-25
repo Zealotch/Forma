@@ -180,6 +180,13 @@ public static class ContextMenuManager
         string exePath,
         List<ConversionPreset> presets)
     {
+        var distinctSubMenus = presets
+            .Select(p => p.SubMenu?.Trim())
+            .Where(s => !string.IsNullOrEmpty(s))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+        var useNestedSubMenus = distinctSubMenus > 1;
         var groupIndex = 0;
         var itemIndex = 0;
         var subMenuShellKeys = new Dictionary<string, RegistryKey>(StringComparer.OrdinalIgnoreCase);
@@ -190,8 +197,9 @@ public static class ContextMenuManager
             {
                 itemIndex++;
                 var presetKeyName = $"p_{itemIndex:D2}_{SanitizeKeyName(preset.Id)}";
+                var command = $"\"{exePath}\" --preset {preset.Id} \"%1\"";
 
-                if (!string.IsNullOrWhiteSpace(preset.SubMenu))
+                if (useNestedSubMenus && !string.IsNullOrWhiteSpace(preset.SubMenu))
                 {
                     var subMenuName = preset.SubMenu.Trim();
                     if (!subMenuShellKeys.TryGetValue(subMenuName, out var groupShellKey))
@@ -216,11 +224,11 @@ public static class ContextMenuManager
                         subMenuShellKeys[subMenuName] = groupShellKey;
                     }
 
-                    WriteCommandItem(groupShellKey, presetKeyName, preset.Name, $"\"{exePath}\" --preset {preset.Id} \"%1\"");
+                    WriteCommandItem(groupShellKey, presetKeyName, preset.Name, command);
                 }
                 else
                 {
-                    WriteCommandItem(shellKey, presetKeyName, preset.Name, $"\"{exePath}\" --preset {preset.Id} \"%1\"");
+                    WriteCommandItem(shellKey, presetKeyName, preset.Name, command);
                 }
             }
         }

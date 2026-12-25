@@ -17,23 +17,102 @@ public sealed class ConversionQueueService : IDisposable
 {
     private readonly Dictionary<EngineType, IConversionEngine> _engines;
     private readonly SemaphoreSlim _semaphore;
+    private readonly Lock _concurrencyLock = new();
     private readonly Lock _pathLock = new();
     private readonly HashSet<string> _reservedPaths = new(StringComparer.OrdinalIgnoreCase);
+    private int _maxConcurrency;
+    private int _permitsToAbsorb;
+    private int _videoAcceleration;
+    private bool _disposed;
 
-    public int MaxConcurrency { get; }
+    public int MaxConcurrency
+    {
+        get
+        {
+            lock (_concurrencyLock)
+            {
+                return _maxConcurrency;
+            }
+        }
+    }
+
+    public VideoAccelerationMode VideoAcceleration
+    {
+        get => (VideoAccelerationMode)Volatile.Read(ref _videoAcceleration);
+        set => SetVideoAcceleration(value);
+    }
 
     public ConversionQueueService(
         IEnumerable<IConversionEngine>? engines = null,
-        int? maxConcurrency = null)
+        int? maxConcurrency = null,
+        VideoAccelerationMode videoAcceleration = VideoAccelerationMode.Cpu)
     {
-        var engineList = engines ?? [new ImageMagickEngine(), new FfmpegEngine()];
+        var engineList = engines ?? [new ImageMagickEngine(), new FfmpegEngine(videoAcceleration: videoAcceleration)];
         _engines = engineList.ToDictionary(e => e.EngineType);
 
-        MaxConcurrency = maxConcurrency.HasValue
+        _maxConcurrency = maxConcurrency.HasValue
             ? Math.Max(1, maxConcurrency.Value)
             : Math.Max(1, Environment.ProcessorCount / 2);
 
-        _semaphore = new SemaphoreSlim(MaxConcurrency, MaxConcurrency);
+        _videoAcceleration = (int)videoAcceleration;
+        if (_engines.TryGetValue(EngineType.Ffmpeg, out var engine) && engine is FfmpegEngine ffmpegEngine)
+        {
+            ffmpegEngine.VideoAcceleration = videoAcceleration;
+        }
+
+        _semaphore = new SemaphoreSlim(_maxConcurrency, int.MaxValue);
+    }
+
+    /// <summary>Memperbarui batas konkurensi secara aman tanpa mengganggu job yang sedang berjalan.</summary>
+    public void SetMaxConcurrency(int maxConcurrency)
+    {
+        var clamped = Math.Max(1, maxConcurrency);
+
+        lock (_concurrencyLock)
+        {
+            if (_disposed || clamped == _maxConcurrency)
+            {
+                return;
+            }
+
+            if (clamped > _maxConcurrency)
+            {
+                var toAdd = clamped - _maxConcurrency;
+                if (_permitsToAbsorb > 0)
+                {
+                    var absorbed = Math.Min(toAdd, _permitsToAbsorb);
+                    _permitsToAbsorb -= absorbed;
+                    toAdd -= absorbed;
+                }
+
+                if (toAdd > 0)
+                {
+                    _semaphore.Release(toAdd);
+                }
+            }
+            else
+            {
+                var toRemove = _maxConcurrency - clamped;
+                while (toRemove > 0 && _semaphore.Wait(0))
+                {
+                    toRemove--;
+                }
+
+                _permitsToAbsorb += toRemove;
+            }
+
+            _maxConcurrency = clamped;
+        }
+    }
+
+    /// <summary>Memperbarui mode akselerasi video H.264 untuk job FFmpeg berikutnya.</summary>
+    public void SetVideoAcceleration(VideoAccelerationMode mode)
+    {
+        Volatile.Write(ref _videoAcceleration, (int)mode);
+        if (_engines.TryGetValue(EngineType.Ffmpeg, out var engine) && engine is FfmpegEngine ffmpegEngine)
+        {
+            ffmpegEngine.VideoAcceleration = mode;
+        }
     }
 
     /// <summary>Menjalankan konversi batch secara paralel tanpa saling menjatuhkan saat ada error.</summary>
@@ -144,10 +223,47 @@ public sealed class ConversionQueueService : IDisposable
 
             if (acquired)
             {
-                _semaphore.Release();
+                ReleaseSlot();
             }
         }
     }
 
-    public void Dispose() => _semaphore.Dispose();
+    private void ReleaseSlot()
+    {
+        lock (_concurrencyLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (_permitsToAbsorb > 0)
+            {
+                _permitsToAbsorb--;
+                return;
+            }
+
+            try
+            {
+                _semaphore.Release();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        lock (_concurrencyLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _semaphore.Dispose();
+        }
+    }
 }
