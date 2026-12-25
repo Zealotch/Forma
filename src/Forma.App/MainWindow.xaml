@@ -6,11 +6,17 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  mc:Ignorable="d"
                  Title="Forma"
-                 Width="720"
-                 Height="460"
+                 Width="780"
+                 Height="580"
+                 MinWidth="600"
+                 MinHeight="460"
                  WindowStartupLocation="CenterScreen"
                  ExtendsContentIntoTitleBar="True"
-                 WindowBackdropType="Mica">
+                 WindowBackdropType="None"
+                 AllowDrop="True"
+                 PreviewDragOver="OnFileDragOver"
+                 DragLeave="OnFileDragLeave"
+                 Drop="OnFileDrop">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -19,16 +25,305 @@
 
         <ui:TitleBar Grid.Row="0" Title="Forma" />
 
-        <StackPanel Grid.Row="1"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-            <ui:TextBlock Text="Forma"
-                          FontTypography="Title"
-                          HorizontalAlignment="Center" />
-            <ui:TextBlock Text="Baseline Ready"
-                          Appearance="Secondary"
-                          Margin="0,6,0,0"
-                          HorizontalAlignment="Center" />
-        </StackPanel>
+        <Grid Grid.Row="1" Margin="16,4,16,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- FFmpeg Missing InfoBar -->
+            <ui:InfoBar Grid.Row="0"
+                        Margin="0,0,0,12"
+                        Title="FFmpeg tidak ditemukan"
+                        Message="Konversi gambar aktif. Untuk audio/video, letakkan ffmpeg.exe di %LOCALAPPDATA%\Forma\bin\ffmpeg.exe atau tambahkan ke PATH."
+                        Severity="Informational"
+                        IsClosable="True"
+                        IsOpen="{Binding IsFfmpegMissing, Mode=TwoWay}"
+                        Visibility="{Binding IsFfmpegMissing, Converter={StaticResource BoolToVis}}" />
+
+            <!-- Staging / Drag & Drop Card -->
+            <Border x:Name="DropZoneBorder"
+                    Grid.Row="1"
+                    Padding="14"
+                    Margin="0,0,0,12"
+                    CornerRadius="8"
+                    BorderThickness="1.5"
+                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Drop Prompt + Add/Clear Buttons -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <ui:SymbolIcon Grid.Column="0"
+                                       Symbol="ArrowUpload24"
+                                       FontSize="22"
+                                       Margin="0,0,10,0"
+                                       VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <ui:TextBlock Text="{Binding StagedSummary}"
+                                          FontTypography="BodyStrong"
+                                          TextTrimming="CharacterEllipsis" />
+                            <ui:TextBlock Text="Drag &amp; drop files anywhere in this window, then choose a compatible preset."
+                                          Appearance="Secondary"
+                                          FontSize="12" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:Button Content="Add Files"
+                                       Icon="{ui:SymbolIcon Add24}"
+                                       Command="{Binding AddFilesCommand}"
+                                       Margin="0,0,6,0" />
+                            <ui:Button Content="Clear"
+                                       Command="{Binding ClearStagedFilesCommand}"
+                                       Visibility="{Binding HasStagedFiles, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Staged Files Chip List -->
+                    <ScrollViewer Grid.Row="1"
+                                  MaxHeight="92"
+                                  Margin="0,10,0,0"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding HasStagedFiles, Converter={StaticResource BoolToVis}}">
+                        <ItemsControl ItemsSource="{Binding StagedFiles}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Margin="0,0,6,6"
+                                            Padding="8,4"
+                                            CornerRadius="6"
+                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            ToolTip="{Binding}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <ui:TextBlock Text="{Binding Converter={StaticResource PathToFileName}}"
+                                                          MaxWidth="200"
+                                                          TextTrimming="CharacterEllipsis"
+                                                          VerticalAlignment="Center"
+                                                          FontSize="12" />
+                                            <ui:Button Margin="6,0,0,0"
+                                                       Padding="3"
+                                                       Appearance="Transparent"
+                                                       ToolTip="Remove"
+                                                       Command="{Binding DataContext.RemoveStagedFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                       CommandParameter="{Binding}">
+                                                <ui:SymbolIcon Symbol="Dismiss16" FontSize="12" />
+                                            </ui:Button>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- Preset Selector + Convert Action -->
+                    <Grid Grid.Row="2" Margin="0,12,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <ui:TextBlock Grid.Column="0"
+                                      Text="Preset"
+                                      FontTypography="BodyStrong"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,10,0" />
+
+                        <ComboBox Grid.Column="1"
+                                  ItemsSource="{Binding AvailablePresets}"
+                                  SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                                  Margin="0,0,10,0"
+                                  VerticalAlignment="Center">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <ui:TextBlock Text="{Binding SubMenu}"
+                                                      Appearance="Secondary"
+                                                      FontSize="12"
+                                                      Margin="0,0,8,0"
+                                                      VerticalAlignment="Center" />
+                                        <ui:TextBlock Text="{Binding Name}"
+                                                      FontWeight="SemiBold"
+                                                      VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <ui:Button Grid.Column="2"
+                                   Content="Convert"
+                                   Appearance="Primary"
+                                   Icon="{ui:SymbolIcon Play24}"
+                                   Command="{Binding StartConversionCommand}"
+                                   Padding="18,6" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- Conversion Queue Section -->
+            <Grid Grid.Row="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <ui:TextBlock Grid.Column="0"
+                                  Text="Conversion Queue"
+                                  FontTypography="Subtitle"
+                                  VerticalAlignment="Center" />
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <ui:Button Content="Cancel All"
+                                   Command="{Binding CancelAllCommand}"
+                                   Margin="0,0,6,0" />
+                        <ui:Button Content="Clear Completed"
+                                   Command="{Binding ClearCompletedCommand}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Empty Queue State -->
+                <Border Grid.Row="1"
+                        CornerRadius="8"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                        Visibility="{Binding HasJobs, Converter={StaticResource InverseBoolToVis}}">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ui:TextBlock Text="No conversions yet"
+                                      FontTypography="BodyStrong"
+                                      HorizontalAlignment="Center" />
+                        <ui:TextBlock Text="Add or drop files above to start converting."
+                                      Appearance="Secondary"
+                                      FontSize="12"
+                                      Margin="0,4,0,0"
+                                      HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Queue List -->
+                <ScrollViewer Grid.Row="1"
+                              VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding HasJobs, Converter={StaticResource BoolToVis}}">
+                    <ItemsControl ItemsSource="{Binding Jobs}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,8"
+                                        Padding="12,10"
+                                        CornerRadius="8"
+                                        BorderThickness="1"
+                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+
+                                        <!-- Row 0: File Name, Preset Badge, Status & Actions -->
+                                        <Grid Grid.Row="0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Grid.Column="0"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center"
+                                                        Margin="0,0,8,0">
+                                                <ui:TextBlock Text="{Binding FileName}"
+                                                              ToolTip="{Binding InputPath}"
+                                                              FontTypography="BodyStrong"
+                                                              TextTrimming="CharacterEllipsis"
+                                                              MaxWidth="320"
+                                                              VerticalAlignment="Center" />
+                                                <Border Margin="8,0,0,0"
+                                                        Padding="6,2"
+                                                        CornerRadius="4"
+                                                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                                        VerticalAlignment="Center">
+                                                    <ui:TextBlock Text="{Binding PresetName}"
+                                                                  FontSize="11"
+                                                                  Appearance="Secondary" />
+                                                </Border>
+                                            </StackPanel>
+
+                                            <ui:TextBlock Grid.Column="1"
+                                                          Text="{Binding StatusText}"
+                                                          Appearance="Secondary"
+                                                          FontSize="12"
+                                                          VerticalAlignment="Center"
+                                                          Margin="0,0,10,0" />
+
+                                            <ui:Button Grid.Column="2"
+                                                       Content="Cancel"
+                                                       Padding="10,4"
+                                                       Margin="0,0,4,0"
+                                                       Command="{Binding DataContext.CancelJobCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                       CommandParameter="{Binding}"
+                                                       Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}" />
+
+                                            <ui:Button Grid.Column="3"
+                                                       Content="Open Folder"
+                                                       Icon="{ui:SymbolIcon FolderOpen16}"
+                                                       Padding="10,4"
+                                                       Command="{Binding DataContext.OpenOutputFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                       CommandParameter="{Binding}"
+                                                       Visibility="{Binding CanOpenOutput, Converter={StaticResource BoolToVis}}" />
+                                        </Grid>
+
+                                        <!-- Row 1: ProgressBar -->
+                                        <ProgressBar Grid.Row="1"
+                                                     Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding Progress}"
+                                                     Height="5"
+                                                     Margin="0,8,0,0" />
+
+                                        <!-- Row 2: Compact Error Message -->
+                                        <ui:TextBlock Grid.Row="2"
+                                                      Text="{Binding ErrorMessage}"
+                                                      Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                                      FontSize="12"
+                                                      TextWrapping="Wrap"
+                                                      MaxHeight="48"
+                                                      TextTrimming="CharacterEllipsis"
+                                                      Margin="0,6,0,0"
+                                                      Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
     </Grid>
 </ui:FluentWindow>
