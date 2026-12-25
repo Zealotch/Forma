@@ -14,6 +14,9 @@ public static class DefaultPresets
     private static readonly string[] VideoInputs =
         ["mp4", "mkv", "webm", "mov", "avi", "wmv"];
 
+    private static readonly string[] PdfInputs =
+        ["pdf"];
+
     public static IReadOnlyList<ConversionPreset> CreateDefault() =>
     [
         new()
@@ -63,6 +66,44 @@ public static class DefaultPresets
             InputExtensions = [.. ImageInputs],
             OutputExtension = "ico",
             Engine = EngineType.ImageMagick
+        },
+        new()
+        {
+            Id = "img-pdf",
+            Name = "To PDF",
+            SubMenu = "Image",
+            InputExtensions = [.. ImageInputs],
+            OutputExtension = "pdf",
+            Engine = EngineType.ImageMagick
+        },
+        new()
+        {
+            Id = "img-merge-pdf",
+            Name = "Merge to PDF",
+            SubMenu = "Image",
+            InputExtensions = [.. ImageInputs],
+            OutputExtension = "pdf",
+            Engine = EngineType.ImageMagick,
+            MergeInputs = true
+        },
+        new()
+        {
+            Id = "pdf-png",
+            Name = "To PNG",
+            SubMenu = "PDF",
+            InputExtensions = [.. PdfInputs],
+            OutputExtension = "png",
+            Engine = EngineType.WindowsPdf
+        },
+        new()
+        {
+            Id = "pdf-jpg",
+            Name = "To JPG",
+            SubMenu = "PDF",
+            InputExtensions = [.. PdfInputs],
+            OutputExtension = "jpg",
+            Engine = EngineType.WindowsPdf,
+            Quality = 90
         },
         new()
         {

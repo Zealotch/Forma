@@ -29,7 +29,7 @@ public sealed class PresetStore
             "Forma",
             "presets.json");
 
-    /// <summary>Memuat preset dari disk, atau membuat dari bawaan jika belum ada.</summary>
+    /// <summary>Memuat preset dari disk, membuat dari bawaan jika belum ada, dan menambahkan preset bawaan baru yang belum terdaftar.</summary>
     public async Task<IReadOnlyList<ConversionPreset>> LoadAsync(CancellationToken ct = default)
     {
         if (!File.Exists(FilePath))
@@ -39,11 +39,34 @@ public sealed class PresetStore
             return defaults;
         }
 
-        await using var stream = File.OpenRead(FilePath);
-        var loaded = await JsonSerializer.DeserializeAsync<List<ConversionPreset>>(stream, JsonOptions, ct)
-            .ConfigureAwait(false);
+        List<ConversionPreset>? loaded;
+        await using (var stream = File.OpenRead(FilePath))
+        {
+            loaded = await JsonSerializer.DeserializeAsync<List<ConversionPreset>>(stream, JsonOptions, ct)
+                .ConfigureAwait(false);
+        }
 
-        return loaded ?? [];
+        var presets = loaded ?? [];
+        var existingIds = new HashSet<string>(
+            presets.Select(p => p.Id),
+            StringComparer.OrdinalIgnoreCase);
+
+        var addedMissingDefault = false;
+        foreach (var defaultPreset in DefaultPresets.CreateDefault())
+        {
+            if (existingIds.Add(defaultPreset.Id))
+            {
+                presets.Add(defaultPreset);
+                addedMissingDefault = true;
+            }
+        }
+
+        if (addedMissingDefault)
+        {
+            await SaveAsync(presets, ct).ConfigureAwait(false);
+        }
+
+        return presets;
     }
 
     /// <summary>Menyimpan daftar preset secara atomik ke file JSON.</summary>

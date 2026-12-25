@@ -10,6 +10,7 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
 
     public string FileName { get; }
     public string InputPath { get; }
+    public IReadOnlyList<string> InputPaths { get; }
     public string PresetName { get; }
     public long? InputSizeBytes { get; }
 
@@ -85,11 +86,25 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
     }
 
     public ConversionJobItemViewModel(string inputPath, string presetName)
+        : this([inputPath], presetName)
     {
-        InputPath = inputPath;
-        FileName = Path.GetFileName(inputPath);
+    }
+
+    public ConversionJobItemViewModel(IReadOnlyList<string> inputPaths, string presetName)
+    {
+        ArgumentNullException.ThrowIfNull(inputPaths);
+        if (inputPaths.Count == 0)
+        {
+            throw new ArgumentException("At least one input path is required.", nameof(inputPaths));
+        }
+
+        InputPaths = inputPaths;
+        InputPath = inputPaths[0];
+        FileName = inputPaths.Count == 1
+            ? Path.GetFileName(inputPaths[0])
+            : $"{Path.GetFileName(inputPaths[0])} (+{inputPaths.Count - 1} more)";
         PresetName = presetName;
-        InputSizeBytes = TryGetFileSize(inputPath);
+        InputSizeBytes = TryGetTotalInputSize(inputPaths);
         Status = ConversionJobStatus.Pending;
         ElapsedText = string.Empty;
         _cts = new CancellationTokenSource();
@@ -99,7 +114,7 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
     {
         if (!string.IsNullOrWhiteSpace(OutputPath))
         {
-            OutputSizeBytes = TryGetFileSize(OutputPath);
+            OutputSizeBytes = TryGetOutputSize(OutputPath);
         }
     }
 
@@ -147,6 +162,56 @@ public sealed partial class ConversionJobItemViewModel : ObservableObject
         {
             return null;
         }
+    }
+
+    private static long? TryGetTotalInputSize(IReadOnlyList<string> paths)
+    {
+        long total = 0;
+        var hasAny = false;
+
+        foreach (var path in paths)
+        {
+            var size = TryGetFileSize(path);
+            if (size.HasValue)
+            {
+                total += size.Value;
+                hasAny = true;
+            }
+        }
+
+        return hasAny ? total : null;
+    }
+
+    private static long? TryGetOutputSize(string path)
+    {
+        var fileSize = TryGetFileSize(path);
+        if (fileSize.HasValue)
+        {
+            return fileSize;
+        }
+
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                long total = 0;
+                foreach (var file in Directory.EnumerateFiles(path))
+                {
+                    var info = new FileInfo(file);
+                    if (info.Exists)
+                    {
+                        total += info.Length;
+                    }
+                }
+
+                return total > 0 ? total : null;
+            }
+        }
+        catch
+        {
+        }
+
+        return null;
     }
 
     private static string FormatSizeDelta(long inputBytes, long outputBytes)

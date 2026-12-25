@@ -33,6 +33,35 @@ public static class OutputPathResolver
         return candidate;
     }
 
+    /// <summary>Menghasilkan path direktori output unik (misal NamaPdf_pages) tanpa menimpa folder yang sudah ada.</summary>
+    public static string ResolveOutputDirectory(
+        string inputPath,
+        string suffix = "_pages",
+        string? outputDirectory = null,
+        ISet<string>? reservedPaths = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(inputPath);
+
+        var targetDir = string.IsNullOrWhiteSpace(outputDirectory)
+            ? Path.GetDirectoryName(inputPath) ?? Environment.CurrentDirectory
+            : outputDirectory;
+
+        var baseName = Path.GetFileNameWithoutExtension(inputPath);
+        var folderBase = baseName + (suffix ?? string.Empty);
+
+        var candidate = Path.Combine(targetDir, folderBase);
+        var counter = 1;
+
+        while (IsOccupied(candidate, reservedPaths))
+        {
+            candidate = Path.Combine(targetDir, $"{folderBase} ({counter})");
+            counter++;
+        }
+
+        reservedPaths?.Add(candidate);
+        return candidate;
+    }
+
     /// <summary>Membuat path file temp unik untuk penulisan atomik.</summary>
     public static string GetTempPath(string targetOutputPath, bool preserveExtension = false)
     {
@@ -51,5 +80,5 @@ public static class OutputPathResolver
     }
 
     private static bool IsOccupied(string path, ISet<string>? reservedPaths) =>
-        File.Exists(path) || (reservedPaths is not null && reservedPaths.Contains(path));
+        File.Exists(path) || Directory.Exists(path) || (reservedPaths is not null && reservedPaths.Contains(path));
 }

@@ -11,6 +11,9 @@ public sealed record ConversionPreset
     public required EngineType Engine { get; init; }
     public int? Quality { get; init; }
     public string? ExtraArgs { get; init; }
+    public bool MergeInputs { get; init; }
+    public int? ScalePercent { get; init; }
+    public int? RotateDegrees { get; init; }
 
     /// <summary>Memeriksa apakah ekstensi file didukung preset ini.</summary>
     public bool SupportsExtension(string extension)

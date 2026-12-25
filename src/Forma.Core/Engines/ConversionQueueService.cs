@@ -47,7 +47,7 @@ public sealed class ConversionQueueService : IDisposable
         int? maxConcurrency = null,
         VideoAccelerationMode videoAcceleration = VideoAccelerationMode.Cpu)
     {
-        var engineList = engines ?? [new ImageMagickEngine(), new FfmpegEngine(videoAcceleration: videoAcceleration)];
+        var engineList = engines ?? [new ImageMagickEngine(), new FfmpegEngine(videoAcceleration: videoAcceleration), new WindowsPdfEngine()];
         _engines = engineList.ToDictionary(e => e.EngineType);
 
         _maxConcurrency = maxConcurrency.HasValue
@@ -149,6 +149,93 @@ public sealed class ConversionQueueService : IDisposable
         ArgumentNullException.ThrowIfNull(preset);
 
         return ProcessItemAsync(inputPath, preset, outputDirectory, jobProgress, ct);
+    }
+
+    /// <summary>Menjalankan konversi gabungan banyak file menjadi satu output (misal Merge to PDF).</summary>
+    public async Task<ConversionResult> EnqueueMergedAsync(
+        IReadOnlyList<string> inputPaths,
+        ConversionPreset preset,
+        string? outputDirectory = null,
+        IProgress<ConversionJobProgress>? jobProgress = null,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(inputPaths);
+        ArgumentNullException.ThrowIfNull(preset);
+
+        if (inputPaths.Count == 0)
+        {
+            return ConversionResult.Failed(string.Empty, "No input files provided for merge.", TimeSpan.Zero);
+        }
+
+        var sw = Stopwatch.StartNew();
+        var primaryInput = inputPaths[0];
+        string? outputPath = null;
+        var acquired = false;
+
+        jobProgress?.Report(new ConversionJobProgress(primaryInput, null, ConversionJobStatus.Pending, 0.0));
+
+        try
+        {
+            await _semaphore.WaitAsync(ct).ConfigureAwait(false);
+            acquired = true;
+
+            ct.ThrowIfCancellationRequested();
+
+            if (!_engines.TryGetValue(preset.Engine, out var engine) || engine is not ImageMagickEngine imageEngine)
+            {
+                var unsupportedMsg = $"Merge conversion is not supported by engine '{preset.Engine}'.";
+                jobProgress?.Report(new ConversionJobProgress(primaryInput, null, ConversionJobStatus.Failed, 0.0, unsupportedMsg));
+                return ConversionResult.Failed(primaryInput, unsupportedMsg, sw.Elapsed);
+            }
+
+            lock (_pathLock)
+            {
+                outputPath = OutputPathResolver.ResolveOutputPath(primaryInput, preset.OutputExtension, outputDirectory, _reservedPaths);
+            }
+
+            jobProgress?.Report(new ConversionJobProgress(primaryInput, outputPath, ConversionJobStatus.Running, 0.0));
+
+            IProgress<double>? engineProgress = jobProgress is null
+                ? null
+                : new Progress<double>(p => jobProgress.Report(
+                    new ConversionJobProgress(primaryInput, outputPath, ConversionJobStatus.Running, p)));
+
+            var result = await imageEngine.ConvertMergedAsync(inputPaths, preset, outputPath, engineProgress, ct).ConfigureAwait(false);
+
+            jobProgress?.Report(result.Success
+                ? new ConversionJobProgress(primaryInput, result.OutputPath, ConversionJobStatus.Completed, 100.0)
+                : new ConversionJobProgress(primaryInput, result.OutputPath, ConversionJobStatus.Failed, 0.0, result.ErrorMessage));
+
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            sw.Stop();
+            const string cancelMsg = "Conversion cancelled.";
+            jobProgress?.Report(new ConversionJobProgress(primaryInput, outputPath, ConversionJobStatus.Cancelled, 0.0, cancelMsg));
+            return ConversionResult.Failed(primaryInput, cancelMsg, sw.Elapsed, outputPath);
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            jobProgress?.Report(new ConversionJobProgress(primaryInput, outputPath, ConversionJobStatus.Failed, 0.0, ex.Message));
+            return ConversionResult.Failed(primaryInput, ex.Message, sw.Elapsed, outputPath);
+        }
+        finally
+        {
+            if (outputPath is not null)
+            {
+                lock (_pathLock)
+                {
+                    _reservedPaths.Remove(outputPath);
+                }
+            }
+
+            if (acquired)
+            {
+                ReleaseSlot();
+            }
+        }
     }
 
     private async Task<ConversionResult> ProcessItemAsync(

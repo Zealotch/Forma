@@ -55,10 +55,16 @@ public sealed class PresetCategoryCodeConverter : IValueConverter
             if (trimmed.Equals("Image", StringComparison.OrdinalIgnoreCase)) return "IMG";
             if (trimmed.Equals("Audio", StringComparison.OrdinalIgnoreCase)) return "AUD";
             if (trimmed.Equals("Video", StringComparison.OrdinalIgnoreCase)) return "VID";
+            if (trimmed.Equals("PDF", StringComparison.OrdinalIgnoreCase)) return "PDF";
             return trimmed.Length <= 3 ? trimmed.ToUpperInvariant() : trimmed[..3].ToUpperInvariant();
         }
 
-        return engine == EngineType.ImageMagick ? "IMG" : "MED";
+        return engine switch
+        {
+            EngineType.ImageMagick => "IMG",
+            EngineType.WindowsPdf => "PDF",
+            _ => "MED"
+        };
     }
 }
 
@@ -67,11 +73,13 @@ public sealed class PresetCategoryBrushConverter : IValueConverter
     private static readonly SolidColorBrush ImgFg = Freeze(Color.FromRgb(0x0E, 0xA5, 0xE9));
     private static readonly SolidColorBrush AudFg = Freeze(Color.FromRgb(0xA8, 0x55, 0xF7));
     private static readonly SolidColorBrush VidFg = Freeze(Color.FromRgb(0xF5, 0x9E, 0x0B));
+    private static readonly SolidColorBrush PdfFg = Freeze(Color.FromRgb(0xEF, 0x44, 0x44));
     private static readonly SolidColorBrush DefaultFg = Freeze(Color.FromRgb(0x94, 0xA3, 0xB8));
 
     private static readonly SolidColorBrush ImgBg = Freeze(Color.FromArgb(0x26, 0x0E, 0xA5, 0xE9));
     private static readonly SolidColorBrush AudBg = Freeze(Color.FromArgb(0x26, 0xA8, 0x55, 0xF7));
     private static readonly SolidColorBrush VidBg = Freeze(Color.FromArgb(0x26, 0xF5, 0x9E, 0x0B));
+    private static readonly SolidColorBrush PdfBg = Freeze(Color.FromArgb(0x26, 0xEF, 0x44, 0x44));
     private static readonly SolidColorBrush DefaultBg = Freeze(Color.FromArgb(0x26, 0x94, 0xA3, 0xB8));
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -93,6 +101,8 @@ public sealed class PresetCategoryBrushConverter : IValueConverter
             ("AUD", false) => AudFg,
             ("VID", true) => VidBg,
             ("VID", false) => VidFg,
+            ("PDF", true) => PdfBg,
+            ("PDF", false) => PdfFg,
             (_, true) => DefaultBg,
             _ => DefaultFg
         };

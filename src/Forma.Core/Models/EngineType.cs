@@ -4,5 +4,6 @@ namespace Forma.Core.Models;
 public enum EngineType
 {
     ImageMagick,
-    Ffmpeg
+    Ffmpeg,
+    WindowsPdf
 }

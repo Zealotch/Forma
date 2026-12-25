@@ -18,12 +18,15 @@ public sealed record VideoAccelerationOption(string Value, string DisplayName);
 
 public sealed partial class MainViewModel : ObservableObject, IDisposable
 {
+    private const int MergeDebounceMs = 350;
+
     private readonly PresetStore _presetStore;
     private readonly ConversionQueueService _queueService;
     private readonly AppSettingsStore _settingsStore;
     private readonly FfmpegDownloader _ffmpegDownloader;
     private readonly Dispatcher _dispatcher;
     private readonly List<string> _pendingClipboardOutputs = [];
+    private readonly Dictionary<string, PendingMergeBatch> _pendingMerges = new(StringComparer.OrdinalIgnoreCase);
     private List<ConversionPreset> _allPresets = [];
     private AppSettings _settings;
     private CancellationTokenSource? _autoCloseCts;
@@ -312,7 +315,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
             if (matchedPreset is not null)
             {
-                await EnqueueFilesAsync(validFiles, matchedPreset);
+                if (matchedPreset.MergeInputs)
+                {
+                    BufferMergeFiles(validFiles, matchedPreset);
+                }
+                else
+                {
+                    await EnqueueFilesAsync(validFiles, matchedPreset);
+                }
+
                 return;
             }
 
@@ -697,7 +708,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StagedFiles.Clear();
         RefreshAvailablePresets();
 
-        await EnqueueFilesAsync(filesToConvert, preset);
+        if (preset.MergeInputs)
+        {
+            await EnqueueMergedJobAsync(filesToConvert, preset);
+        }
+        else
+        {
+            await EnqueueFilesAsync(filesToConvert, preset);
+        }
     }
 
     [RelayCommand]
@@ -745,7 +763,11 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             string? args = null;
-            if (File.Exists(job.OutputPath))
+            if (Directory.Exists(job.OutputPath))
+            {
+                args = $"\"{job.OutputPath}\"";
+            }
+            else if (File.Exists(job.OutputPath))
             {
                 args = $"/select,\"{job.OutputPath}\"";
             }
@@ -798,6 +820,173 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         else
         {
             _dispatcher.InvokeAsync(() => IsAutoClosing = false);
+        }
+    }
+
+    private void BufferMergeFiles(IReadOnlyList<string> filePaths, ConversionPreset preset)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        CancelAutoClose();
+
+        if (!_pendingMerges.TryGetValue(preset.Id, out var batch))
+        {
+            batch = new PendingMergeBatch(preset);
+            _pendingMerges[preset.Id] = batch;
+        }
+
+        foreach (var path in filePaths)
+        {
+            batch.Files.Add(path);
+        }
+
+        var oldCts = batch.DebounceCts;
+        if (oldCts is not null)
+        {
+            try { oldCts.Cancel(); } catch { }
+            finally { oldCts.Dispose(); }
+        }
+
+        var cts = new CancellationTokenSource();
+        batch.DebounceCts = cts;
+        UpdateJobFlags();
+
+        _ = WaitAndFlushMergeBatchAsync(preset.Id, cts, cts.Token);
+    }
+
+    private async Task WaitAndFlushMergeBatchAsync(string presetId, CancellationTokenSource ownerCts, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(MergeDebounceMs, ct);
+
+            await _dispatcher.InvokeAsync(async () =>
+            {
+                if (ct.IsCancellationRequested || _disposed)
+                {
+                    return;
+                }
+
+                if (!_pendingMerges.TryGetValue(presetId, out var batch) || !ReferenceEquals(batch.DebounceCts, ownerCts))
+                {
+                    return;
+                }
+
+                _pendingMerges.Remove(presetId);
+                batch.DebounceCts = null;
+                ownerCts.Dispose();
+
+                var sortedFiles = batch.Files
+                    .Where(File.Exists)
+                    .OrderBy(path => path, NaturalPathComparer.Instance)
+                    .ToList();
+
+                if (sortedFiles.Count == 0)
+                {
+                    UpdateJobFlags();
+                    ScheduleAutoCloseIfEligible();
+                    return;
+                }
+
+                await EnqueueMergedJobAsync(sortedFiles, batch.Preset);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private Task EnqueueMergedJobAsync(IReadOnlyList<string> filePaths, ConversionPreset preset)
+    {
+        CancelAutoClose();
+
+        var job = new ConversionJobItemViewModel(filePaths, preset.Name);
+        Jobs.Insert(0, job);
+        UpdateJobFlags();
+
+        return RunMergedJobAsync(job, preset);
+    }
+
+    private async Task RunMergedJobAsync(ConversionJobItemViewModel job, ConversionPreset preset)
+    {
+        var progress = new Progress<ConversionJobProgress>(update =>
+        {
+            _dispatcher.InvokeAsync(() =>
+            {
+                job.OutputPath = update.OutputPath ?? job.OutputPath;
+                job.Status = update.Status;
+                job.Progress = update.Progress;
+                if (!string.IsNullOrWhiteSpace(update.ErrorMessage))
+                {
+                    job.ErrorMessage = update.ErrorMessage;
+                }
+
+                UpdateJobFlags();
+            });
+        });
+
+        var token = job.Token;
+
+        try
+        {
+            var result = await _queueService.EnqueueMergedAsync(
+                job.InputPaths,
+                preset,
+                outputDirectory: null,
+                jobProgress: progress,
+                ct: token);
+
+            if (result.Success &&
+                MoveOriginalToRecycleBin &&
+                !string.IsNullOrWhiteSpace(result.OutputPath))
+            {
+                foreach (var inputPath in job.InputPaths)
+                {
+                    await TrySendOriginalToRecycleBinAsync(inputPath, result.OutputPath);
+                }
+            }
+
+            await _dispatcher.InvokeAsync(() =>
+            {
+                job.OutputPath = result.OutputPath ?? job.OutputPath;
+                job.ElapsedText = FormatElapsed(result.Elapsed);
+
+                if (result.Success)
+                {
+                    job.RefreshOutputSize();
+                    job.Status = ConversionJobStatus.Completed;
+                    job.Progress = 100.0;
+                    job.ErrorMessage = null;
+
+                    if (CopyResultToClipboard &&
+                        !string.IsNullOrWhiteSpace(result.OutputPath) &&
+                        !_pendingClipboardOutputs.Contains(result.OutputPath, StringComparer.OrdinalIgnoreCase))
+                    {
+                        _pendingClipboardOutputs.Add(result.OutputPath);
+                    }
+                }
+                else if (token.IsCancellationRequested)
+                {
+                    job.Status = ConversionJobStatus.Cancelled;
+                    job.ErrorMessage = result.ErrorMessage;
+                }
+                else
+                {
+                    job.Status = ConversionJobStatus.Failed;
+                    job.ErrorMessage = result.ErrorMessage;
+                }
+
+                UpdateJobFlags();
+                FlushClipboardIfQueueFinished();
+                ScheduleAutoCloseIfEligible();
+            });
+        }
+        finally
+        {
+            job.DisposeCts();
         }
     }
 
@@ -900,7 +1089,8 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         {
             try
             {
-                if (!File.Exists(outputPath) || !File.Exists(inputPath))
+                var outputExists = File.Exists(outputPath) || Directory.Exists(outputPath);
+                if (!outputExists || !File.Exists(inputPath))
                 {
                     return;
                 }
@@ -924,7 +1114,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
 
     private void FlushClipboardIfQueueFinished()
     {
-        if (HasActiveJobs)
+        if (HasActiveJobs || _pendingMerges.Count > 0)
         {
             return;
         }
@@ -943,7 +1133,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var dropList = new StringCollection();
         foreach (var path in _pendingClipboardOutputs)
         {
-            if (File.Exists(path))
+            if (File.Exists(path) || Directory.Exists(path))
             {
                 dropList.Add(path);
             }
@@ -1004,6 +1194,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         !_disposed &&
         IsCompactMode &&
         AutoCloseAfterContextMenu &&
+        _pendingMerges.Count == 0 &&
         HasJobs &&
         !HasActiveJobs &&
         Jobs.All(j => j.Status == ConversionJobStatus.Completed);
@@ -1056,7 +1247,14 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         HasActiveJobs = Jobs.Any(j => j.CanCancel);
         HasCompletedJobs = Jobs.Any(j => !j.CanCancel);
 
-        if (HasActiveJobs)
+        if (_pendingMerges.Count > 0 && !HasActiveJobs)
+        {
+            var pendingCount = _pendingMerges.Values.Sum(b => b.Files.Count);
+            CompactStatusTitle = pendingCount == 1
+                ? "Collecting 1 file to merge..."
+                : $"Collecting {pendingCount} files to merge...";
+        }
+        else if (HasActiveJobs)
         {
             var activeCount = Jobs.Count(j => j.CanCancel);
             CompactStatusTitle = activeCount == 1
@@ -1096,6 +1294,19 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         _disposed = true;
         CancelAutoClose();
 
+        foreach (var batch in _pendingMerges.Values)
+        {
+            var cts = batch.DebounceCts;
+            batch.DebounceCts = null;
+            if (cts is not null)
+            {
+                try { cts.Cancel(); } catch { }
+                finally { cts.Dispose(); }
+            }
+        }
+
+        _pendingMerges.Clear();
+
         var downloadCts = Interlocked.Exchange(ref _ffmpegDownloadCts, null);
         if (downloadCts is not null)
         {
@@ -1110,5 +1321,61 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         }
 
         _queueService.Dispose();
+    }
+
+    private sealed class PendingMergeBatch(ConversionPreset preset)
+    {
+        public ConversionPreset Preset { get; } = preset;
+        public HashSet<string> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public CancellationTokenSource? DebounceCts { get; set; }
+    }
+
+    private sealed class NaturalPathComparer : IComparer<string>
+    {
+        public static NaturalPathComparer Instance { get; } = new();
+
+        public int Compare(string? x, string? y)
+        {
+            if (ReferenceEquals(x, y)) return 0;
+            if (x is null) return -1;
+            if (y is null) return 1;
+
+            var ix = 0;
+            var iy = 0;
+
+            while (ix < x.Length && iy < y.Length)
+            {
+                if (char.IsDigit(x[ix]) && char.IsDigit(y[iy]))
+                {
+                    var startX = ix;
+                    while (ix < x.Length && char.IsDigit(x[ix])) ix++;
+                    var startY = iy;
+                    while (iy < y.Length && char.IsDigit(y[iy])) iy++;
+
+                    var spanX = x.AsSpan(startX, ix - startX).TrimStart('0');
+                    var spanY = y.AsSpan(startY, iy - startY).TrimStart('0');
+
+                    var lenCmp = spanX.Length.CompareTo(spanY.Length);
+                    if (lenCmp != 0) return lenCmp;
+
+                    var numCmp = spanX.CompareTo(spanY, StringComparison.Ordinal);
+                    if (numCmp != 0) return numCmp;
+
+                    var rawLenCmp = (ix - startX).CompareTo(iy - startY);
+                    if (rawLenCmp != 0) return rawLenCmp;
+                }
+                else
+                {
+                    var cx = char.ToUpperInvariant(x[ix]);
+                    var cy = char.ToUpperInvariant(y[iy]);
+                    var cmp = cx.CompareTo(cy);
+                    if (cmp != 0) return cmp;
+                    ix++;
+                    iy++;
+                }
+            }
+
+            return x.Length.CompareTo(y.Length);
+        }
     }
 }
