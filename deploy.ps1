@@ -50,8 +50,30 @@ try {
 
     Write-Host "Deploy complete: $TargetDir" -ForegroundColor Green
 
+    $exePath = Join-Path $TargetDir "Forma.exe"
+    $icoPath = Join-Path $TargetDir "Forma.ico"
+    $shortcutPath = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Forma.lnk"
+    $shortcutDir = Split-Path -Parent $shortcutPath
+    if (-not (Test-Path -LiteralPath $shortcutDir)) {
+        New-Item -ItemType Directory -Path $shortcutDir -Force | Out-Null
+    }
+
+    $shell = New-Object -ComObject WScript.Shell
+    try {
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = $exePath
+        $shortcut.WorkingDirectory = $TargetDir
+        $shortcut.IconLocation = if (Test-Path -LiteralPath $icoPath) { $icoPath } else { "$exePath,0" }
+        $shortcut.Description = "Forma - Lightweight File Converter"
+        $shortcut.Save()
+        Write-Host "Start Menu shortcut updated: $shortcutPath" -ForegroundColor Green
+    }
+    finally {
+        if ($shortcut) { [System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shortcut) | Out-Null }
+        [System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) | Out-Null
+    }
+
     if (-not $NoLaunch) {
-        $exePath = Join-Path $TargetDir "Forma.exe"
         if (Test-Path -LiteralPath $exePath) {
             Start-Process -FilePath $exePath
         }

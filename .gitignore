@@ -15,6 +15,7 @@ bld/
 [Ll]ogs/
 publish/
 artifacts/
+dist/
 
 # Visual Studio & IDE files
 .vs/
