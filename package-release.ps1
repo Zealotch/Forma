@@ -1,9 +1,14 @@
 [CmdletBinding()]
 param(
-    [string]$Version = "0.9.0"
+    [string]$Version = "0.9.0-beta"
 )
 
 $ErrorActionPreference = "Stop"
+
+$Version = $Version.Trim().TrimStart('v', 'V')
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    throw "Version cannot be empty."
+}
 
 $projectPath = Join-Path $PSScriptRoot "src\Forma.App\Forma.App.csproj"
 $iconPath = Join-Path $PSScriptRoot "src\Forma.App\Assets\Forma.ico"

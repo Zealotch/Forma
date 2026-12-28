@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (e.g. 0.9.0-beta)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve release tag and version
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}".Trim().TrimStart('v', 'V')
+            if ([string]::IsNullOrWhiteSpace($ver)) {
+              throw "Input version is required."
+            }
+            $tag = "v$ver"
+          } else {
+            $tag = "${{ github.ref_name }}".Trim()
+            $ver = $tag.TrimStart('v', 'V')
+          }
+
+          $isPrerelease = if ($tag -like "*-*") { "true" } else { "false" }
+
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "IS_PRERELEASE=$isPrerelease" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+          Write-Host "Resolved Tag=$tag Version=$ver Prerelease=$isPrerelease"
+
+      - name: Package dual-variant release archives
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File .\package-release.ps1 -Version "$env:RELEASE_VERSION"
+
+      - name: Verify release artifacts
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $ver = $env:RELEASE_VERSION
+          $standaloneZip = "dist\Forma-v$ver-win-x64-standalone.zip"
+          $net10Zip = "dist\Forma-v$ver-win-x64-net10.zip"
+          $checksums = "dist\SHA256SUMS.txt"
+
+          foreach ($file in @($standaloneZip, $net10Zip, $checksums)) {
+            if (-not (Test-Path -LiteralPath $file)) {
+              throw "Expected release artifact missing: $file"
+            }
+            if ((Get-Item -LiteralPath $file).Length -le 0) {
+              throw "Release artifact is empty: $file"
+            }
+          }
+
+          foreach ($zip in @($standaloneZip, $net10Zip)) {
+            $archive = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip).Path)
+            try {
+              $entries = $archive.Entries.FullName
+              if ($entries -notcontains "Forma.exe") { throw "Forma.exe missing in $zip" }
+              if ($entries -notcontains "Forma.ico") { throw "Forma.ico missing in $zip" }
+              $pdbs = @($entries | Where-Object { $_ -like "*.pdb" })
+              if ($pdbs.Count -gt 0) { throw "Found unexpected .pdb files in $zip" }
+            } finally {
+              $archive.Dispose()
+            }
+          }
+
+          Write-Host "All release artifacts verified successfully."
+
+      - name: Generate release notes
+        shell: pwsh
+        run: |
+          $ver = $env:RELEASE_VERSION
+          $tag = $env:RELEASE_TAG
+          $changelogSection = ""
+
+          if (Test-Path -LiteralPath "CHANGELOG.md") {
+            $raw = Get-Content -LiteralPath "CHANGELOG.md" -Raw
+            $pattern = "(?ms)^## \[$([regex]::Escape($ver))\][^\r\n]*\r?\n(.*?)(?=^## \[|\z)"
+            $match = [regex]::Match($raw, $pattern)
+            if ($match.Success) {
+              $changelogSection = $match.Groups[1].Value.Trim()
+            }
+          }
+
+          $checksumContent = (Get-Content -LiteralPath "dist\SHA256SUMS.txt" -Raw).Trim()
+
+          $notes = @()
+          $notes += "## Forma $tag"
+          $notes += ""
+          if (-not [string]::IsNullOrWhiteSpace($changelogSection)) {
+            $notes += $changelogSection
+            $notes += ""
+          }
+          $notes += "### Which Package Should I Download?"
+          $notes += "| Package | Recommended For | Requirements |"
+          $notes += "| :--- | :--- | :--- |"
+          $notes += "| ``Forma-v$ver-win-x64-standalone.zip`` | **Most users (Recommended)** — extract and run immediately | Windows 10 (19041+) / Windows 11 (x64) |"
+          $notes += "| ``Forma-v$ver-win-x64-net10.zip`` | **Lightweight** download | .NET 10 Desktop Runtime (x64) |"
+          $notes += ""
+          $notes += "### Checksums (``SHA256SUMS.txt``)"
+          $notes += '```text'
+          $notes += $checksumContent
+          $notes += '```'
+          $notes += ""
+          $notes += "### Windows SmartScreen Note"
+          $notes += "Because Forma is an independent open-source release without a paid Code Signing Certificate, Windows SmartScreen may display *""Windows protected your PC""* on first launch. Verify the archive against ``SHA256SUMS.txt`` and click **More info → Run anyway**, or build directly from source."
+
+          [System.IO.File]::WriteAllLines((Join-Path (Get-Location) "dist\RELEASE_NOTES.md"), [string[]]$notes, (New-Object System.Text.UTF8Encoding($false)))
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:RELEASE_TAG
+          $ver = $env:RELEASE_VERSION
+          $standaloneZip = "dist\Forma-v$ver-win-x64-standalone.zip"
+          $net10Zip = "dist\Forma-v$ver-win-x64-net10.zip"
+          $checksums = "dist\SHA256SUMS.txt"
+          $notesFile = "dist\RELEASE_NOTES.md"
+
+          $prevPref = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          gh release view $tag 2>&1 | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevPref
+
+          if ($exists) {
+            Write-Host "Release $tag already exists. Updating notes and uploading assets with --clobber..."
+            $editArgs = @("release", "edit", $tag, "--title", "Forma $tag", "--notes-file", $notesFile)
+            if ($env:IS_PRERELEASE -eq "true") {
+              $editArgs += "--prerelease"
+            }
+            & gh @editArgs
+            if ($LASTEXITCODE -ne 0) { throw "gh release edit failed." }
+
+            & gh release upload $tag $standaloneZip $net10Zip $checksums --clobber
+            if ($LASTEXITCODE -ne 0) { throw "gh release upload failed." }
+          } else {
+            Write-Host "Creating GitHub Release $tag..."
+            $createArgs = @("release", "create", $tag, $standaloneZip, $net10Zip, $checksums, "--title", "Forma $tag", "--notes-file", $notesFile)
+            if ($env:IS_PRERELEASE -eq "true") {
+              $createArgs += "--prerelease"
+            }
+            & gh @createArgs
+            if ($LASTEXITCODE -ne 0) { throw "gh release create failed." }
+          }
