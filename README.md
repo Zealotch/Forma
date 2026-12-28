@@ -1,78 +1,118 @@
-# Forma
+<div align="center">
 
-Lightweight, modern Windows file converter for images, audio, video, and PDF with native Explorer context menu integration.
+<img src="docs/assets/forma-icon.png" alt="Forma" width="84" />
 
-[![CI](https://img.shields.io/github/actions/workflow/status/Zealotch/Forma/ci.yml?branch=main&label=CI)](https://github.com/Zealotch/Forma/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Zealotch/Forma?include_prereleases&label=Release)](https://github.com/Zealotch/Forma/releases)
-[![Downloads](https://img.shields.io/github/downloads/Zealotch/Forma/total?label=Downloads)](https://github.com/Zealotch/Forma/releases)
-[![License: MIT](https://img.shields.io/github/license/Zealotch/Forma?color=22C55E)](LICENSE)
-[![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/download/dotnet/10.0)
-[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](https://www.microsoft.com/windows)
+<h1>Forma</h1>
 
-![Forma Main UI](docs/screenshots/main-ui.png)
+<p><strong>Lightweight, modern Windows file converter for images, audio, video, and PDF — with native Explorer right-click integration.</strong></p>
 
-![Context Menu](docs/screenshots/context-menu.png)
+<p>
+  <a href="https://github.com/Zealotch/Forma/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Zealotch/Forma/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
+  <a href="https://github.com/Zealotch/Forma/releases"><img src="https://img.shields.io/github/v/release/Zealotch/Forma?include_prereleases&style=flat-square&label=Release&color=0EA5E9" alt="Release" /></a>
+  <a href="https://github.com/Zealotch/Forma/releases"><img src="https://img.shields.io/github/downloads/Zealotch/Forma/total?style=flat-square&label=Downloads&color=3B82F6" alt="Downloads" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Zealotch/Forma?style=flat-square&color=22C55E" alt="License: MIT" /></a>
+  <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET 10" /></a>
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=flat-square&logo=windows&logoColor=white" alt="Windows 10 | 11" />
+</p>
+
+<p>
+  <a href="#features">Features</a> &middot;
+  <a href="#supported-formats">Supported Formats</a> &middot;
+  <a href="#download--installation">Download</a> &middot;
+  <a href="#build-from-source">Build from Source</a> &middot;
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+</div>
 
 ---
 
-## Key Features
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/main-ui.png" alt="Forma Main UI" width="100%" /><br />
+      <strong>Modern Fluent Workspace</strong>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/screenshots/context-menu.png" alt="Forma Context Menu" width="100%" /><br />
+      <strong>Smart Explorer Context Menu</strong>
+    </td>
+  </tr>
+</table>
 
-- **Built-in ImageMagick Engine:** Fast, atomic conversion for PNG, JPG, WebP, AVIF, ICO, and PDF with EXIF auto-orientation, transparency flattening, and optional scale/rotate transforms.
-- **1-Click FFmpeg Downloader:** Keeps the repository and release archives lightweight—download `ffmpeg.exe` on demand inside **Settings** with real-time progress and speed readout when you need audio/video conversion.
-- **Native PDF Suite (No Ghostscript):** Export PDF pages to crisp 2× PNG/JPG via Windows' native `Windows.Data.Pdf` API with Smart Threshold output (1 page direct, 2–5 pages flat, >5 pages auto-wrapped in `<name>_pages`), convert images to PDF, or **Merge to PDF** directly from multi-select right-click with 350ms IPC batch debouncing.
-- **Smart Context Menu Flattening (HKCU):** Registers per-user context menu entries under `HKCU`—**no Administrator privileges required** and **zero Shell Extension DLLs** that could crash `explorer.exe`. Single-category files appear flat in 1 hover; multi-category files (like `.mp4`) neatly group into `Video` and `Audio`.
-- **Dual-Mode UI:** Clean WPF-UI **Full Mode** (Drag & Drop + Settings) when launched normally, and a sleek **Compact Queue Mode** with optional auto-close when triggered from the context menu.
-- **Parallel Queue & GPU Acceleration:** Configurable simultaneous conversion limit plus optional H.264 hardware acceleration (**NVIDIA NVENC** / **Intel QSV**) with automatic **CPU (`libx264`) fallback**.
-- **Opt-In QoL Tools:** Optional **Copy converted files to clipboard** and **Move original files to Recycle Bin** (both OFF by default for safety).
+---
+
+## Features
+
+| Feature | Highlight |
+| :--- | :--- |
+| **Built-in ImageMagick Engine** | Atomic conversion for PNG, JPG, WebP, AVIF, ICO, and PDF with EXIF auto-orientation, transparency flattening, and optional scale/rotate transforms. |
+| **1-Click FFmpeg Downloader** | Zero binary bloat in the repo — download `ffmpeg.exe` on demand inside **Settings** with live progress and speed readout for audio & video. |
+| **Native PDF Suite** | Export PDF pages to crisp 2× PNG/JPG via `Windows.Data.Pdf` (no Ghostscript, smart folder wrapping for >5 pages), `Image → PDF`, and multi-select **Merge to PDF** with 350ms IPC debounce. |
+| **Smart Context Menu (HKCU)** | Per-user Registry integration with **no Admin rights** and **zero Shell Extension DLLs** (`explorer.exe` crash-proof). Single-category files appear flat in 1 hover; multi-category files auto-group. |
+| **Dual-Mode Fluent UI** | **Full Mode** (Drag & Drop + Settings) when launched normally, and a sleek **Compact Queue Mode** with auto-close when launched from right-click. |
+| **Parallel Queue & GPU Fallback** | Configurable simultaneous worker limit plus optional H.264 GPU encoding (**NVIDIA NVENC** / **Intel QSV**) with automatic **CPU (`libx264`) fallback**. |
+| **Opt-In Safety Controls** | Optional **Copy converted files to clipboard** and **Move original files to Recycle Bin** — both OFF by default. |
 
 ---
 
 ## Supported Formats
 
-| Category | Engine | Supported Inputs | Built-in Outputs |
+| Category | Input Extensions | Output Presets | Engine |
 | :--- | :--- | :--- | :--- |
-| **Image** | ImageMagick (Built-in) | `png`, `jpg`, `jpeg`, `webp`, `avif`, `bmp`, `tiff`, `gif`, `ico` | `PNG`, `JPG`, `WebP`, `AVIF`, `ICO`, `PDF`, `Merge to PDF` |
-| **Audio** | FFmpeg (1-Click Download) | `mp3`, `opus`, `ogg`, `wav`, `flac`, `m4a`, `aac`, `wma`, `mp4`, `mkv`, `webm`, `mov` | `MP3`, `Opus`, `FLAC`, `WAV`, `M4A` |
-| **Video** | FFmpeg (1-Click Download) | `mp4`, `mkv`, `webm`, `mov`, `avi`, `wmv` | `MP4 (H.264)`, `WebM (VP9)`, `GIF` |
-| **PDF** | `Windows.Data.Pdf` (Native) | `pdf` | `PNG` (2×), `JPG` (2×) |
+| **Image** | `png`, `jpg`, `jpeg`, `webp`, `avif`, `bmp`, `tiff`, `gif`, `ico` | `PNG`, `JPG`, `WebP`, `AVIF`, `ICO`, `PDF`, `Merge to PDF` | ImageMagick *(Built-in)* |
+| **Audio** | `mp3`, `opus`, `ogg`, `wav`, `flac`, `m4a`, `aac`, `wma`, `mp4`, `mkv`, `webm`, `mov` | `MP3`, `Opus`, `FLAC`, `WAV`, `M4A` | FFmpeg *(1-Click Download)* |
+| **Video** | `mp4`, `mkv`, `webm`, `mov`, `avi`, `wmv` | `MP4 (H.264)`, `WebM (VP9)`, `GIF` | FFmpeg *(1-Click Download)* |
+| **PDF** | `pdf` | `PNG` (2×), `JPG` (2×) | `Windows.Data.Pdf` *(Native)* |
 
-> All presets are stored in `%LOCALAPPDATA%\Forma\presets.json` and can be customized directly from **Settings → Open Presets File**.
+> Presets are stored locally in `%LOCALAPPDATA%\Forma\presets.json` and can be opened directly from **Settings → Open Presets File**.
 
 ---
 
 ## Download & Installation
 
-Download the latest release from the [GitHub Releases](https://github.com/Zealotch/Forma/releases) page and pick the package that fits your setup:
+Grab the latest archive from [GitHub Releases](https://github.com/Zealotch/Forma/releases):
 
-| Package | Best For | Requirements |
-| :--- | :--- | :--- |
-| `Forma-v0.9.0-beta-win-x64-standalone.zip` | **Recommended for most users** — extract and run immediately | Windows 10 (19041+) / Windows 11 (x64) |
-| `Forma-v0.9.0-beta-win-x64-net10.zip` | **Lightweight** download for machines with .NET 10 installed | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| Variant | Archive | Best For | Requirements |
+| :--- | :--- | :--- | :--- |
+| **Standalone** ⭐ *Recommended* | `Forma-v0.9.0-beta-win-x64-standalone.zip` | Extract and run immediately — zero runtime setup | Windows 10 (19041+) / 11 (`x64`) |
+| **Lightweight (.NET 10)** | `Forma-v0.9.0-beta-win-x64-net10.zip` | Smaller download (~20 MB) if .NET 10 is already installed | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
-### Setup Steps
-1. Extract the `.zip` archive to a permanent folder (for example `C:\Apps\Forma`).
-2. *(Optional)* Verify integrity against `SHA256SUMS.txt` using PowerShell:
-   ```powershell
-   Get-FileHash .\Forma-v0.9.0-beta-win-x64-standalone.zip -Algorithm SHA256
-   ```
-3. Launch `Forma.exe`.
-4. Open **Settings → Windows Context Menu** and click **Install Context Menu** (no admin prompt required).
-5. *(Optional)* Open **Settings → Engine & Presets** and click **Download FFmpeg** to enable audio and video conversions.
-
-### Windows SmartScreen Note
-Because Forma is an independent open-source project without a paid Code Signing Certificate, Windows SmartScreen may show *"Windows protected your PC"* on the first launch. You can verify the downloaded archive against `SHA256SUMS.txt` and click **More info → Run anyway**, or build Forma directly from source below.
+1. Extract the `.zip` archive to a permanent folder (e.g. `C:\Apps\Forma`) and run `Forma.exe`.
+2. Open **Settings → Windows Context Menu** and click **Install Context Menu** *(no UAC prompt required)*.
+3. *(Optional)* Open **Settings → Engine & Presets** and click **Download FFmpeg** to enable audio & video conversion.
 
 ---
 
-## Privacy & Network Usage
+<details>
+<summary><strong>Windows SmartScreen &amp; SHA256 Verification</strong></summary>
 
-- **100% Local Processing:** All image, audio, video, and PDF conversions run strictly on your machine. Files are never uploaded anywhere.
-- **Zero Telemetry:** Forma contains no analytics, crash reporters, or background update checks.
-- **Explicit Network Access Only:** Forma only makes an outbound HTTPS request when you explicitly click **Download FFmpeg** in **Settings** (fetching the official FFmpeg build archive from GitHub Releases / gyan.dev).
+<br />
 
----
+Because Forma is an independent open-source project without a paid Code Signing Certificate, Windows SmartScreen may show *"Windows protected your PC"* on the first launch. You can verify the downloaded archive against `SHA256SUMS.txt` and click **More info → Run anyway**:
 
-## Build from Source
+```powershell
+Get-FileHash .\Forma-v0.9.0-beta-win-x64-standalone.zip -Algorithm SHA256
+```
+
+</details>
+
+<details>
+<summary><strong>Privacy &amp; Network Usage</strong></summary>
+
+<br />
+
+- **100% Local Processing:** All image, audio, video, and PDF conversions run exclusively on your device. No files ever leave your machine.
+- **Zero Telemetry:** No analytics, crash reporting, or background update checks.
+- **Explicit Network Access Only:** Forma only connects to the internet when you click **Download FFmpeg** in **Settings** (downloading official FFmpeg binaries from GitHub Releases / gyan.dev).
+
+</details>
+
+<a id="build-from-source"></a>
+<details>
+<summary><strong>Build from Source &amp; Local Deployment</strong></summary>
+
+<br />
 
 **Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on Windows 10/11 (`win-x64`).
 
@@ -83,18 +123,23 @@ dotnet build Forma.sln -c Release
 # Publish, deploy locally to C:\Apps\Forma, and update Start Menu shortcut
 .\deploy.ps1
 
-# Package both standalone and lightweight release archives into dist\
+# Generate both standalone and lightweight release archives into dist\
 .\package-release.ps1 -Version "0.9.0-beta"
+
+# Regenerate framed 1280x800 README showcase screenshots from docs/screenshots/raw/
+powershell -ExecutionPolicy Bypass -File .\scripts\generate-showcase.ps1
 ```
+
+</details>
 
 ---
 
 ## Roadmap
 
-See [CHANGELOG.md](CHANGELOG.md) for release history.
+See [CHANGELOG.md](CHANGELOG.md) for full release history.
 
-- **`v1.0.0` — Office Dual-Backend Engine:** Local document conversion (DOCX, PPTX, XLSX) with clean backend detection.
-- **`v1.0.0` — Visual Preset Editor UI:** Create, duplicate, and tune presets (quality, scale, rotation, custom FFmpeg flags) directly inside Settings.
+- **`v1.0.0` — Office Dual-Backend Engine:** Local DOCX / PPTX / XLSX conversion with clean backend detection.
+- **`v1.0.0` — Visual Preset Editor UI:** Create, duplicate, and tune presets (quality, scale, rotation, custom FFmpeg flags) directly in Settings.
 
 ---
 
