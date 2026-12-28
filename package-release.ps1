@@ -71,7 +71,7 @@ try {
         "$hash  $(Split-Path -Leaf $zip)"
     }
 
-    Set-Content -LiteralPath $checksumFile -Value $checksumLines -Encoding utf8NoBOM
+    [System.IO.File]::WriteAllLines($checksumFile, [string[]]$checksumLines, (New-Object System.Text.UTF8Encoding($false)))
 
     Write-Host ""
     Write-Host "Release packages created in: $distDir" -ForegroundColor Green
